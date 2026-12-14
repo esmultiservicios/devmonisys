@@ -1,0 +1,139 @@
+:root {
+  color-scheme: light;
+  --ms-bg:#eef4f6; --ms-surface:#fff; --ms-soft:#edf4f6; --ms-text:#142f3d;
+  --ms-muted:#4c6574; --ms-line:#d1dfe5; --ms-focus:#087e79; --ms-accent:#a83f0d;
+  --ms-accent-hover:#8e3208; --ms-danger:#a82139; --ms-danger-bg:#ffebee;
+  --ms-petrol:#102b39; --ms-nav:#132f3e; --ms-nav-soft:#204452; --ms-nav-text:#eaf5f6;
+  --ms-radius:14px; --ms-sidebar:236px;
+  font-family:"Segoe UI",system-ui,sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --ms-bg:#0d202b; --ms-surface:#142d3a; --ms-soft:#1b3745; --ms-text:#ebf5f7;
+  --ms-muted:#b1c7d0; --ms-line:#365461; --ms-focus:#69dfcd; --ms-accent:#a83f0d;
+  --ms-accent-hover:#be4e16; --ms-danger:#ffb4be; --ms-danger-bg:#512f3c;
+}
+body.access-page,body:has(.ms-sidebar) {
+  margin:0; background:var(--ms-bg); color:var(--ms-text); font-family:"Segoe UI",system-ui,sans-serif;
+}
+[hidden] { display:none !important; }
+:where(.access-page,.ms-sidebar,.ms-topbar) :focus-visible, .ms-skip:focus-visible {
+  outline:3px solid var(--ms-focus); outline-offset:4px;
+}
+.ms-tool {
+  border:1px solid var(--ms-line); color:var(--ms-text); background:var(--ms-soft);
+  border-radius:10px; padding:9px 12px; min-height:40px;
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font:600 .87rem/1.2 "Segoe UI",system-ui,sans-serif; cursor:pointer; text-decoration:none;
+}
+.ms-tool:hover { color:var(--ms-focus); border-color:var(--ms-focus); text-decoration:none; }
+.ms-sr-only { position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.access-page * { box-sizing:border-box; }
+.access-layout { display:grid; grid-template-columns:1fr .88fr; min-height:100svh; }
+.access-panel { background:var(--ms-surface); padding: clamp(46px, 9vh, 114px) 24px 36px; display:grid; align-items:center; }
+.access-content { max-width:420px; width:100%; margin-inline:auto; }
+.access-logo { width:195px; height:auto; max-height:80px; max-width:100%; object-fit:contain; object-position:left; display:block; margin-bottom:44px; }
+[data-theme="dark"] .access-logo { background:#edf5f7; border-radius:10px; padding:6px 9px; }
+.access-content h1 { font-size:clamp(2.28rem,4.3vw,3.7rem); line-height:1.06; letter-spacing:-.045em; margin:0 0 13px; }
+.access-intro,.access-note { color:var(--ms-muted); line-height:1.55; }
+.access-intro { margin:0 0 31px; }
+.access-content label { display:block; font-size:.91rem; font-weight:700; margin:16px 0 8px; }
+.ms-field { display:flex; align-items:center; gap:11px; padding:0 11px 0 15px; min-height:54px; border:1px solid var(--ms-line); border-radius:10px; background:var(--ms-soft); color:var(--ms-muted); }
+.ms-field:focus-within { border-color:var(--ms-focus); box-shadow:0 0 0 2px var(--ms-focus); }
+.ms-field input { background:none;border:0;min-width:0;width:100%;min-height:52px;color:var(--ms-text);font:inherit; }
+.ms-field input::placeholder { color:var(--ms-muted); }
+.access-page .ms-field input:focus-visible { outline:none; }
+.password-toggle { padding:0; width:40px; min-width:40px; min-height:40px; border-color:transparent; }
+.ms-primary { width:100%; display:flex; align-items:center; justify-content:center; gap:13px; color:#fff; background:var(--ms-accent);
+  border:0; border-radius:10px; padding:15px 16px; min-height:51px; margin-top:21px; font:700 1rem "Segoe UI",system-ui,sans-serif; cursor:pointer; }
+.ms-primary:hover { background:var(--ms-accent-hover); }
+.ms-primary:disabled { cursor:wait; opacity:.8; }
+.ms-error { color:var(--ms-danger); background:var(--ms-danger-bg); padding:11px 13px; border-radius:9px; font-size:.92rem; }
+.access-note { margin:22px 0; font-size:.88rem; }
+.access-note i { color:var(--ms-focus); margin-right:4px; }
+.access-register { font-size:.87rem; }
+.access-register summary { color:var(--ms-accent); cursor:pointer; font-weight:700; }
+[data-theme="dark"] .access-register summary { color:#ffae84; }
+#registroForm input { width:100%; padding:10px; border:1px solid var(--ms-line); border-radius:8px; color:var(--ms-text); background:var(--ms-soft); }
+.access-footer { margin-top:48px; border-top:1px solid var(--ms-line); padding-top:16px; display:flex; justify-content:space-between; gap:10px;
+  color:var(--ms-muted); font-size:.72rem; font-weight:700; }
+.access-footer span { font-weight:400; }
+.access-theme { position:absolute; top:22px; right:26px; z-index:1; background:#214653; color:#eef8fa; border-color:#4a7380; }
+.access-theme:hover { color:#a5ece2; border-color:#a5ece2; }
+.access-brand {
+  color:#edf8f9; background-color:var(--ms-petrol);
+  background-image:radial-gradient(ellipse at 80% 20%,#1d5260 0%,transparent 56%),
+    linear-gradient(0deg,transparent 31px,#7cbbbd18 32px,transparent 33px),
+    linear-gradient(90deg,transparent 31px,#7cbbbd18 32px,transparent 33px);
+  background-size:auto,64px 64px,64px 64px;
+  display:grid; align-items:center; padding: clamp(32px,7vw,112px);
+}
+.brand-content { max-width:510px; }
+.brand-signal { width:66px; height:66px; border-radius:18px; border:1px solid #5a9fa1; background:#275261; color:#a0ebe1;
+  display:grid;place-items:center;font-size:26px;margin-bottom:34px; }
+.brand-content p { color:#9de9dd; font-weight:700; letter-spacing:.17em; text-transform:uppercase; font-size:.84rem; }
+.brand-content div:not(.brand-signal) { font-size:clamp(2.35rem,5vw,5.5rem); line-height:1; font-weight:750; letter-spacing:-.055em; }
+.brand-content span { display:block; margin-top:25px; font-size:1rem; color:#c4dde1; max-width:25ch; line-height:1.65; }
+body:has(.ms-sidebar) { padding-inline-start:var(--ms-sidebar); padding-top:65px; min-height:100vh; }
+body.ms-collapsed { --ms-sidebar:72px; }
+.ms-sidebar { position:fixed; inset:0 auto 0 0; width:var(--ms-sidebar); background:var(--ms-nav); color:var(--ms-nav-text);
+  z-index:1040; display:flex; flex-direction:column; gap:24px; padding:17px 12px; overflow:auto; }
+.ms-brand { display:flex; align-items:center; min-height:43px; padding:0 6px; }
+.ms-brand-full { display:block; max-width:100%; width:154px; height:auto; }
+.ms-brand-mark { display:none; width:34px; height:34px; object-fit:contain; }
+.ms-nav { display:grid; gap:5px; }
+.ms-nav a,.ms-exit button { display:flex; width:100%; align-items:center; gap:13px; min-height:44px; border:0;
+  border-radius:9px; background:transparent; text-decoration:none;color:var(--ms-nav-text); text-align:start;
+  padding:8px 13px; font:600 .9rem "Segoe UI",system-ui,sans-serif; }
+.ms-nav a:hover,.ms-nav a[aria-current],.ms-exit button:hover { background:var(--ms-nav-soft); color:#acede2; text-decoration:none; }
+.ms-nav i,.ms-exit i { inline-size:20px; text-align:center; }
+.ms-exit { margin-top:auto; }
+.ms-exit button { cursor:pointer; }
+.ms-collapsed .ms-sidebar span,.ms-collapsed .ms-brand-full { display:none; }
+.ms-collapsed .ms-brand-mark { display:block; }
+.ms-topbar { position:fixed; inset:0 0 auto var(--ms-sidebar); z-index:1030;min-height:65px; display:flex; align-items:center;
+  padding:10px clamp(12px,3vw,35px); gap:12px; border-bottom:1px solid var(--ms-line); background:var(--ms-surface); }
+.ms-company { min-width:0; display:flex; align-items:center; gap:8px; color:var(--ms-text); font-weight:650; }
+.ms-company span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ms-company i { color:var(--ms-focus); }
+.ms-top-actions { margin-inline-start:auto; display:flex; gap:8px; }
+.ms-page-heading { max-width:1500px; margin:auto; padding:25px clamp(15px,3vw,35px) 0; }
+.ms-page-heading h1 { font-weight:740; letter-spacing:-.035em; color:var(--ms-text); font-size:clamp(1.6rem,4vw,2.25rem); margin:0; }
+.ms-test { color:var(--ms-muted); }
+body:has(.ms-sidebar) .container { padding-top:18px; padding-inline:clamp(12px,3vw,35px); }
+body:has(.ms-sidebar) :is(.content-container,.content-container-fluid,.card,.modal-content,.dropdown-menu,.host-box,.table) {
+  background-color:var(--ms-surface); color:var(--ms-text); border-color:var(--ms-line);
+}
+body:has(.ms-sidebar) :is(.form-control,.custom-select,.page-link,.bootstrap-select > .dropdown-toggle,.btn-light,.btn-white) {
+  color:var(--ms-text); background-color:var(--ms-soft); border-color:var(--ms-line);
+}
+body:has(.ms-sidebar) .input-group-text { color:var(--ms-muted); background:var(--ms-soft); border-color:var(--ms-line); }
+body:has(.ms-sidebar) .btn-primary { color:#fff; background:var(--ms-accent); border-color:var(--ms-accent); }
+body:has(.ms-sidebar) .btn-primary:hover { background:var(--ms-accent-hover); border-color:var(--ms-accent-hover); }
+body:has(.ms-sidebar) .custom-footer { position:static; color:var(--ms-muted); background:var(--ms-surface); }
+[data-theme="dark"] body:has(.ms-sidebar) :is(.table td,.table th) { color:var(--ms-text);border-color:var(--ms-line); }
+[data-theme="dark"] body:has(.ms-sidebar) :is(.dropdown-item,.text-muted) { color:var(--ms-muted) !important; }
+[data-theme="dark"] .sweet-alert { background:var(--ms-surface); }
+[data-theme="dark"] .sweet-alert :is(h2,p) { color:var(--ms-text); }
+.ms-overlay,.ms-drawer-close { display:none; }
+.ms-skip { position:fixed; transform:translateY(-150%); top:8px; left:10px; z-index:1050; padding:8px 12px; color:var(--ms-text); background:var(--ms-soft); }
+.ms-skip:focus { transform:none; }
+@media(max-width:860px) {
+  .access-layout { grid-template-columns:1fr; }
+  .access-brand { display:none; }
+  .access-panel { padding:72px 25px 30px; }
+  .access-logo { margin-bottom:33px; }
+  body:has(.ms-sidebar) { padding-inline-start:0; }
+  .ms-topbar { inset-inline-start:0; }
+  .ms-sidebar { width:min(84vw,272px); transform:translateX(-100%); visibility:hidden; }
+  .ms-menu-open .ms-sidebar { transform:none; visibility:visible; }
+  .ms-drawer-close { display:inline-flex; position:absolute; top:18px; right:12px; min-width:40px; }
+  .ms-sidebar .ms-brand { margin-inline-end:46px; }
+  .ms-menu-open .ms-overlay { display:block; position:fixed; inset:0; border:0; background:#091e2ab0; z-index:1035; }
+  .ms-top-actions .ms-tool span { display:none; }
+  .ms-company { font-size:.87rem; }
+}
+@media(max-width:410px) {
+  .access-theme { top:15px; right:16px; }
+  .access-footer { margin-top:34px; }
+}

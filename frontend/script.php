@@ -2,7 +2,6 @@
 <script src="../asset/js/popper.min.js" crossorigin="anonymous"></script>
 <script src="../asset/js/bootstrap.min.js" crossorigin="anonymous"></script>
 <script src="../asset/js/bootstrap-select.min.js"></script>
-<script src="../fontawesome/js/all.min.js" crossorigin="anonymous"></script>
 <script src="../asset/js/jquery.dataTables.min.js" crossorigin="anonymous"></script>
 <script src="../asset/js/dataTables.bootstrap4.min.js" crossorigin="anonymous"></script>
 <script src="../asset/js/dataTables.buttons.min.js" crossorigin="anonymous"></script>

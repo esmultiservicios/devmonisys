@@ -1,122 +1,79 @@
-$(document).ready(function() { 
-  // Definir menuItems fuera de las funciones
-  var menuItems = {
-    "superadmin": ["inicio", "clientes", "correos", "hosts", "grupos", "usuarios", "historial", "profile"],
-    "admin": ["inicio", "correos", "hosts", "grupos", "usuarios", "historial", "profile"],
-    "reseller": ["inicio", "clientes", "correos", "hosts", "grupos", "usuarios", "historial", "profile"],
-    "user": ["inicio"]
-  };
-
-  // Función para verificar permisos según la página actual
-  function verificarPermisos(permisosPagina) {
-    // Define las páginas excluidas de la verificación
-    var paginasExcluidas = [];
-    
-    var paginaActual = window.location.pathname.split("/").pop().replace(".php", "");
-    
-    if (!paginasExcluidas.includes(paginaActual) && (!permisosPagina || !permisosPagina.includes(paginaActual))) {
-        // Redirigir solo si la página no está en los permisos necesarios
-        window.location.href = "pagina_sin_permisos.php";
-    }
-  }
-
-  // Obtener el rol del usuario
-  $.ajax({
-    url: "../backend/get_user_role.php", // Ruta correcta hacia tu archivo PHP
-    method: "POST",
-    success: function (response) {
-        var rol = response; // El valor directo del nombre del rol
-        ajustarMenuNavegacion(rol);
-        verificarPermisos(menuItems[rol]); // Verificar permisos para los permisos de ese rol
-    },
-    error: function (error) {
-        console.error("Error obteniendo el rol del usuario:", error);
-    }
-  });
-
-  // Función para capitalizar la primera letra de cada palabra
-  function capitalizeWords(str) {
-    return str.replace(/\b\w/g, function(l) { return l.toUpperCase(); });
-  }
-
-  // Función para ajustar el menú de navegación según el rol
-  function ajustarMenuNavegacion(rol) {
-    // Limpia el menú actual
-    $(".navbar-nav").empty();
-
-    // Agrega los elementos del menú según el rol
-    menuItems[rol].forEach(function (item) {
-      var formattedItem = item.replace(/_/g, ' '); // Reemplazar guiones bajos con espacios
-      formattedItem = capitalizeWords(formattedItem); // Capitalizar la primera letra de cada palabra
-      formattedItem = formattedItem.replace('SesióN', 'Sesión'); // Corregir "SesióN" a "Sesión"
-
-      if (formattedItem !== 'Cerrar Sesión') {
-          var link = $("<a>").addClass("nav-link").attr("href", item + ".php").text(formattedItem);
-          var li = $("<li>").addClass("nav-item").append(link);
-          $(".navbar-nav").append(li);
-      } else {
-          var link = $("<a>").addClass("nav-link").attr("href", "#").text(formattedItem); // Enlace vacío para "Cerrar Sesión"
-          var li = $("<li>").addClass("nav-item").append(link);
-          $(".navbar-nav").append(li);
-      }
-    });
-  }
-
-  $(function () {
-    $('[data-toggle="tooltip"]').tooltip({
-      trigger: "hover"
-    })
-  });
-
-  $('.selectpicker').selectpicker();
-
-  // Agrega un evento al botón de "Cerrar Sesión"
-  $("#cerrar-sesion").click(function () {
-    // Muestra un cuadro de diálogo modal para confirmar el cierre de sesión
-		swal({
-        title: "¿Esta seguro?",
-        text: "Salir del sistema",
-        type: "info",
-        showCancelButton: true,
-        confirmButtonText: "¡Si, deseo salir del sistema!",
-        closeOnConfirm: false,
-        showLoaderOnConfirm: true,
-        allowEscapeKey: false,
-        allowOutsideClick: false
-      }, function () {
-      setTimeout(function () {
-        salir();
-      }, 1000);
-     });    
-  });
-
-  $("#cerrar-sesion-mobile").click(function () {
-    // Muestra un cuadro de diálogo modal para confirmar el cierre de sesión
-		swal({
-        title: "¿Esta seguro?",
-        text: "Salir del sistema",
-        type: "info",
-        showCancelButton: true,
-        confirmButtonText: "¡Si, deseo salir del sistema!",
-        closeOnConfirm: false,
-        showLoaderOnConfirm: true,
-        allowEscapeKey: false,
-        allowOutsideClick: false
-      }, function () {
-      setTimeout(function () {
-        salir();
-      }, 1000);
-     });    
-  });
-
-  function salir(){
-    $.ajax({
-      url: "../backend/cerrar_sesion.php", // Cambia a la ruta correcta hacia tu archivo PHP de cierre de sesión
-      method: "POST",
-      success: function () {
-        // Redirige al usuario a la página index.html
-        window.location.href = "../index.php"; // Cambia a la página que quieras
-      }
-    });	
-  } 
+$(function () {
+    $('[data-toggle="tooltip"]').tooltip({trigger: 'hover'});
+    $('.selectpicker').selectpicker();
 });
+
+(() => {
+    const sidebar = document.querySelector('#monisys-navigation');
+    if (!sidebar) return;
+    if (sidebar.dataset.pageAllowed === 'no') {
+        window.location.replace('pagina_sin_permisos.php');
+        return;
+    }
+
+    const menu = document.querySelector('#monisys-menu');
+    const overlay = document.querySelector('.ms-overlay');
+    const drawerClose = document.querySelector('.ms-drawer-close');
+    const mobile = matchMedia('(max-width: 860px)');
+    let collapsed = false;
+    let mobileOpen = false;
+    try { collapsed = localStorage.getItem('monisys-nav') === 'collapsed'; } catch {}
+
+    function render() {
+        document.body.classList.toggle('ms-collapsed', collapsed && !mobile.matches);
+        document.body.classList.toggle('ms-menu-open', mobile.matches && mobileOpen);
+        overlay.hidden = !mobile.matches || !mobileOpen;
+        sidebar.inert = mobile.matches && !mobileOpen;
+        menu.setAttribute('aria-expanded', String(mobile.matches ? mobileOpen : !collapsed));
+    }
+
+    function closeMenu() {
+        if (!mobileOpen) return;
+        mobileOpen = false;
+        render();
+        menu.focus();
+    }
+
+    menu.addEventListener('click', () => {
+        if (mobile.matches) {
+            if (mobileOpen) {
+                closeMenu();
+                return;
+            }
+            mobileOpen = true;
+            render();
+            sidebar.querySelector('.ms-nav a')?.focus();
+        } else {
+            collapsed = !collapsed;
+            try { localStorage.setItem('monisys-nav', collapsed ? 'collapsed' : 'expanded'); } catch {}
+            render();
+        }
+    });
+    mobile.addEventListener('change', () => {
+        if (mobile.matches && sidebar.contains(document.activeElement)) menu.focus();
+        mobileOpen = false;
+        render();
+    });
+    overlay.addEventListener('click', closeMenu);
+    drawerClose.addEventListener('click', closeMenu);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeMenu();
+        if (event.key !== 'Tab' || !mobileOpen) return;
+        const focusable = sidebar.querySelectorAll('a, button');
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
+    });
+    render();
+
+    fetch('../backend/llenar_profile.php', {cache: 'no-store'})
+        .then(response => response.ok ? response.json() : null)
+        .then(result => {
+            const name = result?.data?.[0]?.empresa;
+            if (name) document.querySelector('#monisys-company').textContent = name;
+        })
+        .catch(() => {});
+})();
