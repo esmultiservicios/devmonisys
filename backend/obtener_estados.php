@@ -1,13 +1,13 @@
 <?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+$clientes_id = monisys_inventory_company('inicio');
+
 // Importamos la clase Database
 require_once "Database.php";
 
 // Creamos una instancia de la clase Database
 $database = new Database();
 
-// Inicia la sesión
-session_start();
-$clientes_id = $_SESSION['clientes_id'];
 
 // Obtenemos los estados de los hosts desde la base de datos
 $hosts = $database->obtenerEstados($clientes_id);

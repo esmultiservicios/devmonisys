@@ -1,20 +1,24 @@
 <?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+$clientes_id = monisys_inventory_company('hosts');
+
 // Importamos la clase Database
 require_once "Database.php";
 
 // Creamos una instancia de la clase Database
 $database = new Database();
 
-$hosts_id = $_POST['hosts_id'];
+$scope = monisys_host_scope($clientes_id, $_POST['hosts_id'] ?? null);
+monisys_find_host($database, $scope, ["hosts_id"]);
 $host = $_POST['host'];
 
 $tabla = "hosts";
-$condiciones_eliminar = ["hosts_id" => $hosts_id];
+$condiciones_eliminar = $scope;
 
 //ANTES DE ELIMINAR VALIDAMOS SI EL GRUPO ESTA RESGISTRADO EN EL HOSTS
 $tablaLogs = "logs";
 $camposLogs = ["id"];
-$condicionesLogs = ["hosts_id" => $hosts_id];
+$condicionesLogs = $scope;
 $orderBy = "";
 $resultadoLogs = $database->consultarTabla($tablaLogs, $camposLogs, $condicionesLogs, $orderBy);
 

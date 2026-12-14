@@ -1,0 +1,57 @@
+{
+  "panel": {
+    "database": {
+      "host": "",
+      "port": 3306,
+      "name": "",
+      "username": "",
+      "password": ""
+    },
+    "mail": {
+      "method": "",
+      "microsoft365_smtp": {
+        "host": "",
+        "port": 587,
+        "username": "",
+        "password": "",
+        "encryption": "tls",
+        "from_address": "",
+        "from_name": "MoniSys"
+      },
+      "microsoft_graph": {
+        "tenant_id": "",
+        "client_id": "",
+        "client_secret": "",
+        "from_address": ""
+      },
+      "registration_bcc": {}
+    }
+  },
+  "monitor": {
+    "database": {
+      "host": "",
+      "port": 3306,
+      "name": "",
+      "username": "",
+      "password": ""
+    },
+    "mail": {
+      "method": "",
+      "microsoft365_smtp": {
+        "host": "",
+        "port": 587,
+        "username": "",
+        "password": "",
+        "encryption": "tls",
+        "from_address": "",
+        "from_name": "MoniSys"
+      },
+      "microsoft_graph": {
+        "tenant_id": "",
+        "client_id": "",
+        "client_secret": "",
+        "from_address": ""
+      }
+    }
+  }
+}

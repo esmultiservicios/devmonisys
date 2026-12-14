@@ -1,8 +1,10 @@
 <?php
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session();
+
     require_once "../backend/Database.php";
 
     $database = new Database();
-    session_start();
     $clientes_id = $_SESSION['clientes_id'];
 
     $tablaClientes = "clientes";

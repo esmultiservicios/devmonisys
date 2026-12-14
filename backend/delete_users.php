@@ -1,12 +1,13 @@
 <?php
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session();
+
 // Importamos la clase Database
 require_once "Database.php";
 
 // Creamos una instancia de la clase Database
 $database = new Database();
 
-// Inicia la sesión
-session_start();
 $usuario_login = $_SESSION['user_id'];
 
 $usuarios_id = $_POST['usuarios_id'];

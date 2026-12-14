@@ -1,18 +1,15 @@
 <?php
-require_once "configGenerales.php";
+require_once __DIR__ . '/../internal/session.php';
+require_once __DIR__ . '/configGenerales.php';
+require_once __DIR__ . '/Database.php';
 
-// Incluye la clase Database
-require_once "Database.php";
-
-// Crea una instancia de la clase Database
-$database = new Database();
-
-// Inicia la sesión
-session_start();
-
+header('Content-Type: application/json; charset=UTF-8');
 $response = array(); // Para almacenar el mensaje de respuesta
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    monisys_start_session();
+    $database = new Database();
+
     // Obtiene los valores del formulario
     $email = $_POST["email"];
     $password = $_POST["password"];
@@ -114,7 +111,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 } else {
     // Agrega un mensaje de error al array de respuesta
+    header('Allow: POST');
+    http_response_code(405);
     $response['message'] = 'Petición inválida.';
+}
+
+if (($response['message'] ?? null) === 'success' && !@session_regenerate_id(true)) {
+    $_SESSION = [];
+    monisys_unavailable('sesión');
 }
 
 // Devuelve la respuesta como JSON

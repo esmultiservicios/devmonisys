@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session('../index.php');
+?>
 <!DOCTYPE html>
 <html lang="en">
 

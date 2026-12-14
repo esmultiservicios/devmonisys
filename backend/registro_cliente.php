@@ -1,11 +1,19 @@
 <?php
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo '{"message":"Petición inválida."}';
+    exit;
+}
+
 require_once "configGenerales.php";
 
 require_once "Database.php";
 require_once "sendEmail.php";
 
-$database = new Database();
 $sendEmail = new sendEmail();
+$database = new Database();
 
 // Datos del nuevo usuario
 $empresa = $_POST["empresa"];
@@ -84,12 +92,6 @@ if (empty($resultadoClientes)) {
         $urlSistema = "https://monitoring.clinicarehn.com/";
         $destinatarios = array($email => $empresa);
 
-        // Destinatarios en copia oculta (Bcc)
-        $bccDestinatarios = [
-            'edwin.velasquez@clinicarehn.com' => 'CLINICARE',
-            'alexandra.ponce@clinicarehn.com' => 'CLINICARE'
-        ];
-
         $asunto = "¡Bienvenido! Registro exitoso";
         $mensaje = '
             <div padding: 20px;">
@@ -144,7 +146,7 @@ if (empty($resultadoClientes)) {
             </div>
         ';
         
-        $sendEmail->enviarCorreo($destinatarios, $bccDestinatarios, $asunto, $mensaje);
+        $sendEmail->enviarCorreo($destinatarios, $asunto, $mensaje);
 
         //Cliente registrado correctamente
         echo "success";

@@ -1,17 +1,21 @@
 <?php
+require_once __DIR__ . '/../internal/runtime.php';
+monisys_cli_only();
+
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-require 'phpmailer/Exception.php';
-require 'phpmailer/PHPMailer.php';
-require 'phpmailer/SMTP.php';
+require_once __DIR__ . '/phpmailer/Exception.php';
+require_once __DIR__ . '/phpmailer/PHPMailer.php';
+require_once __DIR__ . '/phpmailer/SMTP.php';
 
 date_default_timezone_set("America/Tegucigalpa");
 
 // Incluye la clase Database
-require 'Database.php';
+require_once __DIR__ . '/Database.php';
 
 // Crea una instancia de la clase Database
+$monitorSmtp = monisys_mail_settings('monitor');
 $database = new Database();
 
 function getOS() {
@@ -114,32 +118,14 @@ function getCorreoPlantilla($asunto, $mensaje, $datos_empresa) {
     return $htmlMensaje;
 }
 
-function enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empresa) {
+function enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empresa, $monitorSmtp) {
     $database = new Database();
 
     ini_set('max_execution_time', 300); // Establece el tiempo máximo de ejecución a 300 segundos (5 minutos)
     $mail = new PHPMailer(true);
-    $correo_empresa = 'notificaciones@clinicarehn.com';
-    $pass_empresa = 'Cl1nicare2021#';
-    $de_empresa = 'CLINICARE';
-    $smtp = 'smtp.office365.com';
 
     try {
-        // Configuración del servidor de correo saliente (SMTP)
-        $mail->isSMTP();
-        $mail->SMTPKeepAlive = true;
-        $mail->Host          = $smtp; // Cambiar por el servidor de correo saliente
-        $mail->SMTPAuth      = true;
-        $mail->Username      = $correo_empresa; // Cambiar por tu correo electrónico
-        $mail->Password      = $pass_empresa; // Cambiar por tu contraseña de correo
-        $mail->SMTPSecure    = PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port          = 587;
-
-        // Configuración del correo
-        $mail->setFrom($correo_empresa, $de_empresa);
-        $mail->isHTML(true);
-        // Especificamos el conjunto de caracteres para el mensaje y los encabezados
-        $mail->CharSet = 'UTF-8';
+        monisys_configure_mail($mail, $monitorSmtp);
 
         foreach ($destinatarios as $email => $nombre) {
             $mail->addAddress($email, $nombre);
@@ -160,9 +146,9 @@ function enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empr
             // Envío del correo
             if (!$mail->send()) {
                 if($port === ""){
-                    $database->guardarEnLogs("Error al enviar los datos del cliente ".$cliente.", host ".$host." con la IP asginada ".$ip." al correo " . $email . ': ' . $mail->ErrorInfo, $clienteId, $hosts_id);
+                    $database->guardarEnLogs("Error al enviar los datos del cliente ".$cliente.", host ".$host." con la IP asginada ".$ip." al correo " . $email, $clienteId, $hosts_id);
                 }else{
-                    $database->guardarEnLogs("Error al enviar los datos del cliente ".$cliente.", host ".$host." con la IP asginada $ip con el puerto $port, al correo " . $email . ': ' . $mail->ErrorInfo, $clienteId, $hosts_id);
+                    $database->guardarEnLogs("Error al enviar los datos del cliente ".$cliente.", host ".$host." con la IP asginada $ip con el puerto $port, al correo " . $email, $clienteId, $hosts_id);
                 }
                 
             } else {
@@ -178,7 +164,7 @@ function enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empr
             $mail->ClearAttachments();
         } 
     } catch (Exception $e) {
-        $database->guardarEnLogs("Error al enviar el correo: {$mail->ErrorInfo}", $clienteId, $hosts_id);
+        $database->guardarEnLogs("Error al enviar el correo.", $clienteId, $hosts_id);
     }
 }
 
@@ -291,7 +277,7 @@ function enviarPingYEnviarCorreo($hostsInfo, $intentosMaximos, $esperaEntreInten
                     );                    
                 }
 
-                enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empresa);
+                enviarCorreo($destinatarios, $asunto, $mensaje, $clienteId, $datos_empresa, $monitorSmtp);
                 // Actualizamos el estado del host a 'down'
                 $database->actualizarEstadoHost($hostInfo['id'], $clienteId, $ip, $port, 'down', $hostInfo['tipo']);
             }

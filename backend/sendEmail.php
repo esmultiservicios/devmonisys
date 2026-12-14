@@ -1,47 +1,31 @@
 <?php
-require '../phpmailer/Exception.php';
-require '../phpmailer/PHPMailer.php';
-require '../phpmailer/SMTP.php';
+require_once __DIR__ . '/../internal/runtime.php';
+require_once __DIR__ . '/../phpmailer/Exception.php';
+require_once __DIR__ . '/../phpmailer/PHPMailer.php';
+require_once __DIR__ . '/../phpmailer/SMTP.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception; 
+use PHPMailer\PHPMailer\Exception;
 
 class sendEmail {
+    private array $settings;
 
     public function __construct() {
-
+        $this->settings = monisys_mail_settings('panel');
     }
 
-    public function enviarCorreo($destinatarios, $bccDestinatarios, $asunto, $mensaje) {  
-        ini_set('max_execution_time', 300); // Establece el tiempo máximo de ejecución a 300 segundos (5 minutos)
+    public function enviarCorreo($destinatarios, $asunto, $mensaje) {
+        ini_set('max_execution_time', 300);
         $mail = new PHPMailer(true);
-        $correo_empresa = 'clinicare@clinicarehn.com';
-        $pass_empresa = 'Cl1nicare2021#';
-        $de_empresa = 'CLINICARE';
-        $smtp = 'smtp.office365.com';
-    
+
         try {
-            // Configuración del servidor de correo saliente (SMTP)
-            $mail->isSMTP();
-            $mail->SMTPKeepAlive = true;
-            $mail->Host          = $smtp; // Cambiar por el servidor de correo saliente
-            $mail->SMTPAuth      = true;
-            $mail->Username      = $correo_empresa; // Cambiar por tu correo electrónico
-            $mail->Password      = $pass_empresa; // Cambiar por tu contraseña de correo
-            $mail->SMTPSecure    = PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port          = 587;
-    
-            // Configuración del correo
-            $mail->setFrom($correo_empresa, $de_empresa);
-            $mail->isHTML(true);
-            // Especificamos el conjunto de caracteres para el mensaje y los encabezados
-            $mail->CharSet = 'UTF-8';
-    
+            monisys_configure_mail($mail, $this->settings);
+
             foreach ($destinatarios as $email => $nombre) {
                 $mail->addAddress($email, $nombre);
 
                 // Agregar destinatarios en copia oculta (Bcc)
-                foreach ($bccDestinatarios as $bccEmail => $bccNombre) {
+                foreach ($this->settings['registration_bcc'] as $bccEmail => $bccNombre) {
                     $mail->addBCC($bccEmail, $bccNombre);
                 }                
             
@@ -55,7 +39,7 @@ class sendEmail {
     
                 // Envío del correo
                 if (!$mail->send()) {                                    
-                    echo "El correo no se puede enviar. Error: " . $mail->ErrorInfo;
+                    error_log('MoniSys: no se pudo enviar un correo.');
                 }
             
                 // Limpiar los destinatarios y adjuntos para el siguiente correo
@@ -63,7 +47,7 @@ class sendEmail {
                 $mail->ClearAttachments();
             } 
         } catch (Exception $e) {
-            
+            error_log('MoniSys: no se pudo enviar un correo.');
         }
     }
 

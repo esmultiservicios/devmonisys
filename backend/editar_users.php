@@ -1,4 +1,7 @@
-<?php	
+<?php
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session();
+
 // Importamos la clase Database
 require_once "Database.php";
 

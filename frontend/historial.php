@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+monisys_inventory_company('historial', true);
+?>
 <!DOCTYPE html>
 <html lang="en">
 

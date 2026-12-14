@@ -1,13 +1,13 @@
 <?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+$clientes_id = monisys_inventory_company('hosts');
+
 // Importamos la clase Database
 require_once "Database.php";
 
 // Creamos una instancia de la clase Database
 $database = new Database();
 
-// Inicia la sesión
-session_start();
-$clientes_id = $_SESSION['clientes_id'];
 
 $arreglo = array();
 $data = array();
@@ -15,7 +15,7 @@ $data = array();
 //Validamos si existe el host antes de guardarlo
 $tabla = "hosts";
 $camposConsulta = ["hosts_id", "clientes_id", "host", "port", "nombre", "ubicacion", "estado", "tipos_id"];
-$condicioneshosts = ["clientes_id " => $clientes_id];
+$condicioneshosts = ["clientes_id" => $clientes_id];
 $orderBy = "";
 $resultadoHostValidar = $database->consultarTabla($tabla, $camposConsulta, $condicioneshosts, $orderBy);
 
@@ -25,7 +25,7 @@ if (!empty($resultadoHostValidar)) {
         //COSULTAMOS EL NOMBRE DEL CLIENTE
         $tablaClientes = "clientes";
         $camposConsultaClientes = ["empresa"];
-        $condicionesClientes = ["clientes_id " => $row['clientes_id']];
+        $condicionesClientes = ["clientes_id" => $row['clientes_id']];
         $orderBy = "";
         $resultadoClientes = $database->consultarTabla($tablaClientes, $camposConsultaClientes, $condicionesClientes, $orderBy);
 

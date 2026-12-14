@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session();
+
 // Importamos la clase Database
 require_once "Database.php";
 
@@ -8,7 +11,6 @@ $database = new Database();
 // Datos del nuevo usuario
 $email = $_POST["email"];
 
-session_start();
 $clientes_id = $_SESSION['clientes_id']; // Reemplaza esto con el ID de usuario autenticado
 
 //Validamos si existe el host antes de guardarlo

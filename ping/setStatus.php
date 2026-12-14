@@ -1,8 +1,11 @@
 <?php
+require_once __DIR__ . '/../internal/runtime.php';
+monisys_cli_only();
+
 date_default_timezone_set("America/Tegucigalpa");
 
 // Incluye la clase Database
-require 'Database.php';
+require_once __DIR__ . '/Database.php';
 
 // Crea una instancia de la clase Database
 $database = new Database();

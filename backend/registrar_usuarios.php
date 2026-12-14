@@ -1,15 +1,12 @@
 <?php
-// Importamos la clase Database
-require_once "Database.php";
+require_once __DIR__ . '/../internal/session.php';
+monisys_require_session();
 
+// Importamos la clase Database
 require_once "Database.php";
 require_once "sendEmail.php";
 
 $database = new Database();
-$sendEmail = new sendEmail();
-
-// Inicia la sesión
-session_start();
 
 $usuario_rol = $_SESSION['rol'];
 $has_expiration = $_SESSION['has_expiration'];//1. Si 2. No
@@ -32,6 +29,7 @@ if (isset($_POST['submitType'])) {
     $submitType = $_POST['submitType'];
     
     if ($submitType === "registrar") {//Registramos los valores
+        $sendEmail = new sendEmail();
         //Validamos si existe el Usuario antes de guardarlo
         $tablaUsers = "usuarios";
         $camposUsersConsulta = ["usuarios_id"];
@@ -76,12 +74,6 @@ if (isset($_POST['submitType'])) {
 
                 $urlSistema = "https://monitoring.clinicarehn.com/";
                 $destinatarios = array($correo => $nombre);
-
-                // Destinatarios en copia oculta (Bcc)
-                $bccDestinatarios = [
-                    'edwin.velasquez@clinicarehn.com' => 'CLINICARE',
-                    'alexandra.ponce@clinicarehn.com' => 'CLINICARE'
-                ];
 
                 $asunto = "¡Bienvenido! Registro exitoso";
                 $mensaje = '
@@ -134,7 +126,7 @@ if (isset($_POST['submitType'])) {
                         </p>                
                     </div>
                 ';
-                $sendEmail->enviarCorreo($destinatarios, $bccDestinatarios, $asunto, $mensaje);
+                $sendEmail->enviarCorreo($destinatarios, $asunto, $mensaje);
 
                 // Cliente registrado correctamente
                 echo "success";

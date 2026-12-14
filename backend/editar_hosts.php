@@ -1,28 +1,10 @@
-<?php	
-// Importamos la clase Database
-require_once "Database.php";
+<?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+$company = monisys_inventory_company('hosts');
+require_once __DIR__ . '/Database.php';
 
-// Creamos una instancia de la clase Database
+$scope = monisys_host_scope($company, $_POST['hosts_id'] ?? null);
 $database = new Database();
-	
-$hosts_id = $_POST['hosts_id'];
-
-$tablaClientes = "hosts";
-$camposClientes = ["hosts_id", "clientes_id", "host", "port", "nombre", "ubicacion", "estado", "tipos_id", 'activo'];
-$condicionesClientes_ = ["hosts_id" => $hosts_id];
-$orderBy = "";
-$resultadoClientes_ = $database->consultarTabla($tablaClientes, $camposClientes, $condicionesClientes_, $orderBy);
-
-$datos = array(
-	0 => $resultadoClientes_[0]['hosts_id'],
-	1 => $resultadoClientes_[0]['clientes_id'],
-	2 => $resultadoClientes_[0]['host'],
-	3 => $resultadoClientes_[0]['port'],
-	4 => $resultadoClientes_[0]['nombre'],
-	5 => $resultadoClientes_[0]['ubicacion'],
-	6 => $resultadoClientes_[0]['estado'],
-	7 => $resultadoClientes_[0]['tipos_id'],
-	8 => $resultadoClientes_[0]['activo']	
-);
-echo json_encode($datos);
-?>
+$fields = ['hosts_id', 'clientes_id', 'host', 'port', 'nombre', 'ubicacion', 'estado', 'tipos_id', 'activo'];
+$host = monisys_find_host($database, $scope, $fields);
+echo json_encode(array_values($host));

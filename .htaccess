@@ -1,15 +1,10 @@
-Options All -Indexes
+Options -Indexes -MultiViews
 
-RewriteEngine Off
-RewriteRule ^([a-zA-Z0-9/]+)$ index.php?views=$1
+RewriteEngine On
+RewriteRule "(^|/)\." - [F]
+RewriteRule "^(?:internal|phpmailer|ping)(?:/|$)" - [F,NC]
+RewriteRule "^(?:backend/(?:Database|configGenerales|sendEmail)|frontend/(?:css|footer|header|script))(?:\.php)?(?:/|$)" - [F,NC]
 
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME}.php -f
-RewriteRule ^(.*)$ $1.php
-#RewriteRule ^([a-z]+)/?$ $1.php [NC]
-
-
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME}.html -f
-RewriteRule ^(.*)$ $1.html
-#RewriteRule ^([a-z]+)/?$ $1.html [NC]
+<FilesMatch "(?i)\.md$">
+    Require all denied
+</FilesMatch>

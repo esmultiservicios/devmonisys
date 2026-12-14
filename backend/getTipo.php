@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../internal/inventory_access.php';
+monisys_inventory_company('hosts');
+
 // Importamos la clase Database
 require_once "Database.php";
 

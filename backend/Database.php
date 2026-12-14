@@ -1,32 +1,17 @@
 <?php
 
+require_once __DIR__ . '/../internal/runtime.php';
+
 class Database
 {
-    private $host = 'localhost';
-    private $usuario = 'esmultiservicios_root';
-    private $contrasena = 'o8lXA0gtIO$@';
-    private $base_datos = 'esmultiservicios_monisys';
-    private $conexion;
+    private mysqli $conexion;
 
     public function __construct()
     {
-        $this->conexion = new mysqli($this->host, $this->usuario, $this->contrasena, $this->base_datos);
-        if ($this->conexion->connect_error) {
-            die('Error de conexión: ' . $this->conexion->connect_error);
-        }
+        $this->conexion = monisys_database('panel');
     }
 
-    public function __destruct()
-    {
-        if ($this->conexion) {
-            if (!$this->conexion->close()) {
-                // Manejar el error al cerrar la conexión
-                echo 'Error al cerrar la conexión: ' . $this->conexion->error;
-            }
-        }
-    }
-
-    public function obtenerEstados($clientes_id)
+    public function obtenerEstados(int $clientes_id)
     {
         $query = "SELECT h.hosts_id, h.nombre, 
         CASE
@@ -37,7 +22,7 @@ class Database
         FROM hosts AS h
         INNER JOIN tipos AS t
         ON h.tipos_id = t.tipos_id
-        WHERE clientes_id = '$clientes_id' AND h.activo = 1";
+        WHERE h.clientes_id = '$clientes_id' AND h.activo = 1";
         // AQUI HACEMOS EL WHERE PARA SOLO MOSTRAR LOS DATOS DEL CLIENTE QUE INICIO SESION
 
         $result = $this->conexion->query($query);

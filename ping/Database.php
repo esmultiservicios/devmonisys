@@ -1,24 +1,14 @@
 <?php
 
+require_once __DIR__ . '/../internal/runtime.php';
+
 class Database
 {
-    private $host = 'localhost';
-    private $usuario = 'esmultiservicios_root';
-    private $contrasena = 'o8lXA0gtIO$@';
-    private $base_datos = 'esmultiservicios_monisys';
-    private $conexion;
+    private mysqli $conexion;
 
     public function __construct()
     {
-        $this->conexion = new mysqli($this->host, $this->usuario, $this->contrasena, $this->base_datos);
-        if ($this->conexion->connect_error) {
-            die('Error de conexión: ' . $this->conexion->connect_error);
-        }
-    }
-
-    public function __destruct()
-    {
-        $this->conexion->close();
+        $this->conexion = monisys_database('monitor');
     }
 
     public function getHostsInfo()
