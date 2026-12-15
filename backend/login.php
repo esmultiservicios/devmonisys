@@ -17,7 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     // Obtiene los datos del usuario desde la base de datos
     $tabla = "usuarios";
-    $campos = ["usuarios_id", "clientes_id", "email", "pass", "rols_id", "estado", "has_expiration", "expiration_date"];
+    $campos = ["usuarios_id", "clientes_id", "email", "pass", "rols_id", "estado", "has_expiration", "expiration_date", "session_revision"];
     $condiciones = ["email" => $email];
     $orderBy = "";
     $usuarios = $database->consultarTabla($tabla, $campos , $condiciones, $orderBy);
@@ -116,9 +116,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $response['message'] = 'Petición inválida.';
 }
 
-if (($response['message'] ?? null) === 'success' && !@session_regenerate_id(true)) {
-    $_SESSION = [];
-    monisys_unavailable('sesión');
+if (($response['message'] ?? null) === 'success') {
+    if (!@session_regenerate_id(true)) {
+        $_SESSION = [];
+        monisys_unavailable('sesión');
+    }
+    $_SESSION['session_revision'] = (string) $userData['session_revision'];
 }
 
 // Devuelve la respuesta como JSON

@@ -22,8 +22,22 @@ function monisys_start_session(): void
 function monisys_require_session(?string $redirect = null): void
 {
     monisys_start_session();
-    if (filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])) {
-        return;
+    $user = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($user && isset($_SESSION['session_revision'])) {
+        try {
+            $account = monisys_database('panel')->execute_query(
+                'SELECT session_revision FROM usuarios WHERE usuarios_id = ?', [$user]
+            )->fetch_row();
+        } catch (Throwable) {
+            monisys_unavailable('validación de sesión');
+        }
+        if ($account && (string) $account[0] === $_SESSION['session_revision']) {
+            return;
+        }
+    }
+    if ($user) {
+        $_SESSION = [];
+        session_destroy();
     }
 
     header('Cache-Control: no-store');

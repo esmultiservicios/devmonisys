@@ -1,5 +1,8 @@
 {
   "panel": {
+    "recovery": {
+      "base_url": ""
+    },
     "database": {
       "host": "",
       "port": 3306,

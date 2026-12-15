@@ -51,9 +51,11 @@ body.access-page,body:has(.ms-sidebar) {
 .ms-error { color:var(--ms-danger); background:var(--ms-danger-bg); padding:11px 13px; border-radius:9px; font-size:.92rem; }
 .access-note { margin:22px 0; font-size:.88rem; }
 .access-note i { color:var(--ms-focus); margin-right:4px; }
-.access-register { font-size:.87rem; }
-.access-register summary { color:var(--ms-accent); cursor:pointer; font-weight:700; }
-[data-theme="dark"] .access-register summary { color:#ffae84; }
+.access-recovery { margin:16px 0; font-size:.88rem; }
+.access-recovery a { color:var(--ms-accent); font-weight:700; }
+[data-theme="dark"] .access-recovery a { color:#ffae84; }
+.ms-recovery-status { color:var(--ms-text); background:var(--ms-soft); border-radius:9px; padding:13px; line-height:1.5; }
+.ms-recovery-status.ms-error { color:var(--ms-danger); background:var(--ms-danger-bg); }
 #registroForm input { width:100%; padding:10px; border:1px solid var(--ms-line); border-radius:8px; color:var(--ms-text); background:var(--ms-soft); }
 .access-footer { margin-top:48px; border-top:1px solid var(--ms-line); padding-top:16px; display:flex; justify-content:space-between; gap:10px;
   color:var(--ms-muted); font-size:.72rem; font-weight:700; }
@@ -121,7 +123,7 @@ body:has(.ms-sidebar) .custom-footer { position:static; color:var(--ms-muted); b
 @media(max-width:860px) {
   .access-layout { grid-template-columns:1fr; }
   .access-brand { display:none; }
-  .access-panel { padding:72px 25px 30px; }
+  .access-panel { padding:72px 25px 30px; align-items:start; }
   .access-logo { margin-bottom:33px; }
   body:has(.ms-sidebar) { padding-inline-start:0; }
   .ms-topbar { inset-inline-start:0; }

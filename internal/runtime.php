@@ -98,6 +98,16 @@ function monisys_mail_settings(string $process): array
 {
     $mail = monisys_configuration()[$process]['mail'] ?? null;
     $method = $mail['method'] ?? null;
+    if ($method === 'qa_smtp' && $process === 'panel') {
+        $db = monisys_configuration()['panel']['database'] ?? [];
+        $smtp = $mail['qa_smtp'] ?? [];
+        if (($db['host'] ?? '') !== '127.0.0.1' || ($db['name'] ?? '') !== 'monisys_qa'
+            || ($db['port'] ?? 3306) === 3306 || ($smtp['host'] ?? '') !== '127.0.0.1'
+            || !is_int($smtp['port'] ?? null) || $smtp['port'] < 1024 || $smtp['port'] > 65535) {
+            monisys_unavailable('buzón QA');
+        }
+        return ['port' => $smtp['port'], 'qa_only' => true, 'registration_bcc' => []];
+    }
     if ($method === 'microsoft_graph') {
         monisys_unavailable('Microsoft Graph pendiente de integración');
     }
@@ -132,6 +142,14 @@ function monisys_mail_settings(string $process): array
 function monisys_configure_mail(\PHPMailer\PHPMailer\PHPMailer $mail, array $smtp): void
 {
     $mail->isSMTP();
+    if ($smtp['qa_only'] ?? false) {
+        $mail->Host = '127.0.0.1';
+        $mail->Port = $smtp['port'];
+        $mail->SMTPAutoTLS = false;
+        $mail->CharSet = 'UTF-8';
+        $mail->setFrom('monisys@example.test', 'MoniSys QA');
+        return;
+    }
     $mail->SMTPKeepAlive = true;
     $mail->Host = $smtp['host'];
     $mail->SMTPAuth = true;
