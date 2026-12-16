@@ -14,7 +14,6 @@
     function readLink() {
         const fragment = location.hash;
         if (!fragment) {
-            request.elements.email.focus();
             return;
         }
         history.replaceState(null, '', location.pathname);
@@ -28,7 +27,8 @@
         document.querySelector('#recovery-intro').textContent = valid
             ? 'Elige una contraseña de al menos 12 caracteres.'
             : 'Ingresa el correo asociado a tu cuenta.';
-        if (valid) reset.elements.password.focus();
+        if (valid && matchMedia('(min-width: 861px)').matches) reset.elements.password.focus({preventScroll: true});
+        else if (valid) window.scrollTo({top: 0, behavior: 'instant'});
         else announce('El enlace no es válido. Solicita uno nuevo.', true);
     }
     window.addEventListener('hashchange', readLink);

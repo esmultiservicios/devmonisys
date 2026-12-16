@@ -47,7 +47,7 @@ if (empty($resultadoClientes)) {
     // Registramos el Cliente
     if ($database->insertarRegistro($tabla, $campos, $valores)) {
         // Verificar si el cliente ya está registrado
-        $condicionesClientes_ = ["empresa" => $empresa];
+        $condicionesClientes_ = ["rtn" => $rtn];
         $orderBy = "";
         $resultadoClientes_ = $database->consultarTabla($tablaClientes, $camposClientes, $condicionesClientes_, $orderBy);
 

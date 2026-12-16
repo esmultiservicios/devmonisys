@@ -1,5 +1,39 @@
 # MoniSys · Fase 02A.2 · Recuperación de contraseña
 
+## Revisión visual del registro y la recuperación
+
+El desbordamiento venía del contenido compartido limitado a 420 px, siete campos en columna y el espaciado vertical del login. El HTML ya tenía un solo panel de marca, pero su rótulo repetía la identidad del logo. Registro y recuperación usan ahora el panel compartido en proporción 60/40 en escritorio, un encabezado compacto y una sola composición de marca. Los campos se agrupan como en la propuesta y pasan a una columna en móvil. La altura se adapta al contenido y conserva el scroll vertical.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Registro a 1366 × 650 | El formulario y su botón entraron en la altura visible. El borde inferior del botón quedó a 616 px en claro y a 619 px en oscuro. La página midió 650 px en ambos. |
+| Registro y recuperación a 390 px | Un formulario activo, campos en una columna, encabezado arriba y sin desbordamiento horizontal, en claro y oscuro. En escritorio el foco quedó en el primer campo. Se verificó el regreso al login y el cambio de visibilidad en ambos campos de contraseña. |
+| Alta en MariaDB QA | Se registró una empresa con el mismo nombre que otra y distinto RTN. La cuenta activa con rol administrador quedó vinculada al RTN recién creado. El envío repetido conservó una sola empresa y una sola cuenta. El login y el perfil confirmaron el vínculo en la aplicación. |
+| Recuperación en QA | El buzón SMTP local recibió el enlace de la cuenta nueva. La contraseña anterior dejó de funcionar y la nueva permitió entrar. Se retiraron la empresa y la cuenta del ensayo. |
+
+Las capturas de los dos temas y tamaños están fuera del proyecto, en el directorio de artefactos `access-refine`.
+
+### Regresión de cierre del 15 de diciembre de 2026
+
+Se ejecutaron las tres regresiones en Laragon con PHP 8.5.13, Chrome headless, un buzón SMTP de loopback y una instancia MariaDB 11.4.14 creada para esta prueba en `127.0.0.1:33327`. Se usaron únicamente cuentas ficticias de esa instancia. Los datos del laboratorio de revisión quedaron intactos.
+
+| Regresión | Resultado |
+| --- | --- |
+| Entrega automática | Una solicitud desde Chrome generó exactamente un correo en el buzón local. El programador ejecutó el trabajador sin invocación manual. Tras ciclos adicionales, la cola seguía vacía y el conteo permaneció en uno. |
+| Revocación selectiva | Dos sesiones independientes de la cuenta de prueba devolvieron HTTP 200 antes del restablecimiento y HTTP 401 después. La sesión de la otra cuenta siguió respondiendo HTTP 200. La contraseña nueva permitió iniciar otra sesión. |
+| Límite por IP | Once solicitudes con correos distintos desde `127.0.0.1` recibieron la misma respuesta. La undécima usó una cuenta existente y no generó correo. Se verificaron once intentos en el contador de IP y ninguna entrada para el correo de la última solicitud. |
+
+Las tres pruebas pasaron sin cambios de código durante la regresión. Se detuvieron los servicios temporales al terminar.
+
+### Crear un acceso de revisión
+
+1. Abrir [Registro QA](http://127.0.0.1:33424/registro.php). Usar solo una empresa ficticia, un RTN numérico de prueba que no exista y un correo ficticio bajo `example.test`. Completar contacto, teléfono y una contraseña de al menos ocho caracteres.
+2. Pulsar **Crear empresa y acceso** una vez y esperar la confirmación. El alta deja activa la cuenta de administrador con una vigencia de prueba de siete días. El correo de bienvenida no requiere confirmación ni activación.
+3. Entrar por [Login QA](http://127.0.0.1:33424/index.php) con ese correo y contraseña. Comprobar el nombre de la empresa en la barra superior.
+4. Para revisar [Recuperación QA](http://127.0.0.1:33424/recuperar.php), presentar el correo de esa cuenta. Usar los comandos del programador al final de este informe con el JSON externo que imprime el lanzador y abrir el mensaje local `.eml` en el directorio que anuncia esa misma consola. El enlace vence en 30 minutos.
+
+Si el sitio temporal está detenido, ejecutar `pwsh -File "C:/Users/CLINICARE/.codex/visualizations/2026/12/14/01a27286-9a8f-7ae2-8f53-c460b2411f4c/access-refine/iniciar-qa.ps1"` y mantener esa consola abierta. La consola indica la ruta de configuración y el buzón propios de cada ejecución. El sitio solo escucha en loopback.
+
 La fase parte del commit local `9850c5d`. El acceso Premium ofrece una solicitud de recuperación y un formulario separado para definir la nueva contraseña. El usuario recibe la misma respuesta para una cuenta existente, inexistente o limitada. La ruta web solo encola la solicitud. La búsqueda de la cuenta y la entrega se hacen en el trabajador CLI.
 
 ## Operación
