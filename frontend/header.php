@@ -3,21 +3,23 @@ require_once __DIR__ . '/../backend/configGenerales.php';
 
 $monisysRole = $_SESSION['rol'] ?? '';
 $monisysSections = match ($monisysRole) {
-    'superadmin', 'reseller' => ['inicio', 'clientes', 'hosts', 'grupos', 'historial', 'usuarios', 'correos', 'profile'],
-    'admin' => ['inicio', 'hosts', 'grupos', 'historial', 'usuarios', 'correos', 'profile'],
+    'superadmin', 'reseller' => ['inicio', 'clientes', 'hosts', 'servicios', 'grupos', 'historial', 'reportes', 'usuarios', 'correos', 'profile'],
+    'admin' => ['inicio', 'hosts', 'servicios', 'grupos', 'historial', 'reportes', 'usuarios', 'correos', 'profile'],
     'user' => ['inicio'],
     default => [],
 };
 $monisysSections[] = 'seguridad';
 $monisysMenu = [
-    'seguridad' => ['Mi perfil · Seguridad', 'shield-halved'],
-    'inicio' => ['Inicio', 'house'],
+    'seguridad' => ['Mi perfil y seguridad', 'shield-halved'],
+    'inicio' => ['Centro de operaciones', 'table-cells-large'],
     'clientes' => ['Empresas', 'building'],
-    'hosts' => ['Hosts', 'server'],
+    'hosts' => ['Dispositivos', 'server'],
+    'servicios' => ['Servicios', 'wave-square'],
     'grupos' => ['Grupos', 'layer-group'],
-    'historial' => ['Historial', 'clock-rotate-left'],
+    'reportes' => ['Reportes de monitoreo', 'chart-line'],
+    'historial' => ['Eventos', 'clock-rotate-left'],
     'usuarios' => ['Usuarios', 'users'],
-    'correos' => ['Correos', 'envelope'],
+    'correos' => ['Destinatarios', 'envelope'],
     'profile' => ['Mi perfil', 'circle-user'],
 ];
 $monisysPage = pathinfo($_SERVER['SCRIPT_NAME'], PATHINFO_FILENAME);
@@ -35,6 +37,9 @@ $monisysTitle = $monisysMenu[$monisysPage][0] ?? 'MoniSys';
     <nav class="ms-nav" aria-label="Navegación principal">
         <?php foreach ($monisysSections as $section): ?>
             <?php if ($section === 'profile') { continue; } ?>
+            <?php if ($section === 'inicio' || $section === 'usuarios'): ?>
+                <span class="nav-group"><?= $section === 'inicio' ? 'Operaciones' : 'Administración' ?></span>
+            <?php endif; ?>
             <a href="<?= $section ?>.php" aria-label="<?= $monisysMenu[$section][0] ?>" title="<?= $monisysMenu[$section][0] ?>" <?= $monisysPage === $section ? 'aria-current="page"' : '' ?>>
                 <i class="fa-solid fa-<?= $monisysMenu[$section][1] ?>" aria-hidden="true"></i>
                 <span><?= $monisysMenu[$section][0] ?></span>
@@ -59,7 +64,7 @@ $monisysTitle = $monisysMenu[$monisysPage][0] ?? 'MoniSys';
             <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i><span>Tema</span>
         </button>
         <?php if (in_array('profile', $monisysSections, true)): ?>
-            <a class="ms-tool ms-profile" href="profile.php" title="Mi perfil" aria-label="Mi perfil" <?= $monisysPage === 'profile' ? 'aria-current="page"' : '' ?>>
+            <a class="ms-tool ms-profile" href="seguridad.php" title="Mi perfil" aria-label="Mi perfil" <?= $monisysPage === 'seguridad' ? 'aria-current="page"' : '' ?>>
                 <i class="fa-solid fa-circle-user" aria-hidden="true"></i><span>Mi perfil</span>
             </a>
         <?php else: ?>
@@ -73,3 +78,11 @@ $monisysTitle = $monisysMenu[$monisysPage][0] ?? 'MoniSys';
     <h1 id="page-title" tabindex="-1"><?= $monisysTitle ?></h1>
     <?php if (SISTEMA_PRUEBA === 'SI'): ?><span class="ms-test">Sistema de prueba</span><?php endif; ?>
 </div>
+<nav class="mobile-tabs" aria-label="Accesos rápidos">
+    <?php foreach (array_intersect(['inicio','hosts','historial'], $monisysSections) as $item): ?>
+        <a href="<?= $item ?>.php" <?= $item === $monisysPage ? 'aria-current="page"' : '' ?>>
+            <i class="fa-solid fa-<?= $monisysMenu[$item][1] ?>"></i><?= $item === 'inicio' ? 'Inicio' : $monisysMenu[$item][0] ?>
+        </a>
+    <?php endforeach; ?>
+    <button type="button" id="more-nav"><i class="fa-solid fa-bars"></i>Más</button>
+</nav>

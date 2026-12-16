@@ -8,6 +8,15 @@ date_default_timezone_set("America/Tegucigalpa");
 require_once __DIR__ . '/Database.php';
 
 // Crea una instancia de la clase Database
+if (($argv[1] ?? '') === '--servicios') {
+    require_once __DIR__ . '/../internal/service_worker.php';
+    try {
+        service_cycle(monisys_database('monitor'));
+        exit(0);
+    } catch (Throwable $e) {
+        monisys_unavailable('servicios');
+    }
+}
 $database = new Database();
 
 function getOS() {

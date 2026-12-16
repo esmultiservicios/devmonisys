@@ -83,7 +83,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON monisys_qa.* TO 'monisys_qa_panel'@'127.
 "@
         $provision | & $client "--defaults-file=$admin" --host=127.0.0.1 --protocol=tcp "--port=$Port"
         if ($LASTEXITCODE -ne 0) { throw 'Falló la creación de monisys_qa.' }
-        foreach ($sql in @('001_monisys.sql', '002_password_recovery.sql', '003_session_revision.sql', '004_totp.sql', 'qa_fixtures.sql')) {
+        foreach ($sql in @('001_monisys.sql', '002_password_recovery.sql', '003_session_revision.sql', '004_totp.sql', '005_services.sql', 'qa_fixtures.sql')) {
             Get-Content -LiteralPath (Join-Path $PSScriptRoot $sql) -Raw -Encoding utf8 |
                 & $client "--defaults-file=$admin" --host=127.0.0.1 --protocol=tcp "--port=$Port" --default-character-set=utf8mb4 monisys_qa
             if ($LASTEXITCODE -ne 0) { throw "Falló la importación de $sql." }
