@@ -182,3 +182,32 @@ body:has(.ms-sidebar) .custom-footer { position:static; color:var(--ms-muted); b
   .access-theme { top:15px; right:16px; }
   .access-footer { margin-top:34px; }
 }
+
+/* Verificación personal */
+.factor-icon { display:grid; place-items:center; color:var(--ms-focus); background:var(--ms-soft); width:50px; height:50px; border-radius:14px; font-size:1.4rem; }
+.access-content:has(#verify-title) { max-width:480px; }
+.access-content .factor-icon { margin:clamp(24px,6vh,64px) 0 18px; }
+.factor-back { border:0; padding:10px 0; background:none; color:var(--ms-focus); font:600 .91rem system-ui; cursor:pointer; }
+.security { max-width:1500px; margin:auto; padding:20px clamp(15px,3vw,35px); }
+.security-card { max-width:760px; border:1px solid var(--ms-line); border-radius:18px; background:var(--ms-surface); padding:clamp(18px,3vw,32px); }
+.security-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.security-head span { background:var(--ms-soft); color:var(--ms-focus); padding:6px 13px; font-size:.85rem; font-weight:700; border-radius:30px; }
+.security h2 { font-size:clamp(1.35rem,3vw,1.8rem); font-weight:730; letter-spacing:-.03em; }
+.security h3 { font-size:1.06rem; font-weight:700; }
+.security p { color:var(--ms-muted); font-size:.94rem; }
+.security label { font-weight:650; font-size:.9rem; margin:10px 0 6px; display:block; }
+.security select { max-width:100%; margin-bottom:10px; }
+.security .ms-primary { width:fit-content; }
+.security .ms-field input { outline:0; min-height:44px; }
+.security .ms-field { min-height:46px; }
+.security .ms-error { color:var(--ms-danger); margin:14px 0 0; }
+.security code { display:block; color:var(--ms-text); overflow-wrap:anywhere; padding:8px; background:var(--ms-soft); border-radius:7px; }
+.security details { color:var(--ms-focus); font-weight:600; margin-bottom:18px; }
+#setup { display:grid; grid-template-columns: minmax(185px,35%) minmax(0,1fr); gap:22px; align-items:center; border-top:1px solid var(--ms-line); padding-top:20px; }
+#setup canvas { width:100%; max-width:236px; justify-self:center; border-radius:12px; image-rendering:pixelated; }
+.backups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:8px; margin-bottom:20px; }
+@media(max-width:720px) {
+  #setup { grid-template-columns:100%; gap:12px; }
+  #setup canvas { max-width:185px; }
+  .security .ms-primary { width:100%; }
+}

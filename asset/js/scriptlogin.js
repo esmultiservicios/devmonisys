@@ -24,6 +24,7 @@ loginForm.addEventListener('submit', async event => {
         const response = await fetch(loginForm.action, {method: 'POST', body: new FormData(loginForm)});
         if (!response.ok) throw new Error();
         const {message} = await response.json();
+        if (message === 'challenge') { window.location.assign('verificar.php'); return; }
         if (message === 'success') {
             window.location.assign('frontend/inicio.php');
             return;

@@ -17,6 +17,7 @@ monisys_require_session('../index.php');
     <?php include 'header.php'; ?>
 
     <div class="container">
+        <a class="ms-tool" href="seguridad.php"><i class="fa-solid fa-shield-halved"></i> Seguridad</a>
         <div class="content-container">
             <form id="formClientes">
                 <input type="hidden" class="form-control" id="clientes_id" name="clientes_id" placeholder="Cliente">

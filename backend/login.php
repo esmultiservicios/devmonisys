@@ -1,128 +1,39 @@
 <?php
-require_once __DIR__ . '/../internal/session.php';
+require_once __DIR__ . '/../internal/totp.php';
 require_once __DIR__ . '/configGenerales.php';
-require_once __DIR__ . '/Database.php';
 
 header('Content-Type: application/json; charset=UTF-8');
-$response = array(); // Para almacenar el mensaje de respuesta
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    monisys_start_session();
-    $database = new Database();
-
-    // Obtiene los valores del formulario
-    $email = $_POST["email"];
-    $password = $_POST["password"];
-    $current_date = date('Y-m-d');
-
-    // Obtiene los datos del usuario desde la base de datos
-    $tabla = "usuarios";
-    $campos = ["usuarios_id", "clientes_id", "email", "pass", "rols_id", "estado", "has_expiration", "expiration_date", "session_revision"];
-    $condiciones = ["email" => $email];
-    $orderBy = "";
-    $usuarios = $database->consultarTabla($tabla, $campos , $condiciones, $orderBy);
-
-    if (!empty($usuarios)) {
-        $userData = $usuarios[0];
-
-        // Verifica la contraseña
-        if (password_verify($password, $userData['pass'])) {   
-
-            if($userData['has_expiration'] === "1") {
-                if ($userData['expiration_date'] !== null) {
-                    if (strtotime($current_date) >= strtotime($userData['expiration_date'])) {
-                        $response['message'] = 'Lo sentimos su periodo de prueba a expirado.';
-                    }else{
-                        // Obtiene el rol del usuario desde la tabla de roles
-                        $condicionesRoles = ["rols_id" => $userData['rols_id']];
-                        $orderBy = "";
-                        $roles = $database->consultarTabla("rols", ["nombre"], $condicionesRoles, $orderBy);
-
-                        if (!empty($roles)) {
-                            $userRole = $roles[0]['nombre'];
-                        } else {
-                            // Si no se encuentra el rol, establece un valor predeterminado (puedes ajustarlo según tu lógica)
-                            $userRole = "user";
-                        }
-
-                        // Inicia sesión y asigna el rol del usuario
-                        $_SESSION['user_id'] = $userData['usuarios_id'];
-                        $_SESSION['rol'] = $userRole;
-                        $_SESSION['clientes_id'] = $userData['clientes_id'];
-                        $_SESSION['has_expiration'] = $userData['has_expiration'];
-                        $_SESSION['expiration_date'] = $userData['expiration_date'];
-
-                        // Agrega un mensaje de éxito al array de respuesta
-                        $response['message'] = 'success';                        
-                    }
-                }else{
-                    // Obtiene el rol del usuario desde la tabla de roles
-                    $condicionesRoles = ["rols_id" => $userData['rols_id']];
-                    $orderBy = "";
-                    $roles = $database->consultarTabla("rols", ["nombre"], $condicionesRoles, $orderBy);
-
-                    if (!empty($roles)) {
-                        $userRole = $roles[0]['nombre'];
-                    } else {
-                        // Si no se encuentra el rol, establece un valor predeterminado (puedes ajustarlo según tu lógica)
-                        $userRole = "user";
-                    }
-
-                    // Inicia sesión y asigna el rol del usuario
-                    $_SESSION['user_id'] = $userData['usuarios_id'];
-                    $_SESSION['rol'] = $userRole;
-                    $_SESSION['clientes_id'] = $userData['clientes_id'];
-                    $_SESSION['has_expiration'] = $userData['has_expiration'];
-                    $_SESSION['expiration_date'] = $userData['expiration_date'];                    
-
-                    // Agrega un mensaje de éxito al array de respuesta
-                    $response['message'] = 'success';                      
-                }
-            }else{
-                // Obtiene el rol del usuario desde la tabla de roles
-                $condicionesRoles = ["rols_id" => $userData['rols_id']];
-                $orderBy = "";
-                $roles = $database->consultarTabla("rols", ["nombre"], $condicionesRoles, $orderBy);
-
-                if (!empty($roles)) {
-                    $userRole = $roles[0]['nombre'];
-                } else {
-                    // Si no se encuentra el rol, establece un valor predeterminado (puedes ajustarlo según tu lógica)
-                    $userRole = "user";
-                }
-
-                // Inicia sesión y asigna el rol del usuario
-                $_SESSION['user_id'] = $userData['usuarios_id'];
-                $_SESSION['rol'] = $userRole;
-                $_SESSION['clientes_id'] = $userData['clientes_id'];
-                $_SESSION['has_expiration'] = $userData['has_expiration'];
-                $_SESSION['expiration_date'] = $userData['expiration_date']; 
-
-                // Agrega un mensaje de éxito al array de respuesta
-                $response['message'] = 'success';
-            }
-        } else {
-            // Agrega un mensaje de error al array de respuesta
-            $response['message'] = 'Credenciales inválidas. Inténtalo de nuevo.';
-        }
-    } else {
-        // Agrega un mensaje de error al array de respuesta
-        $response['message'] = 'Usuario no encontrado. Inténtalo de nuevo.';
-    }
-} else {
-    // Agrega un mensaje de error al array de respuesta
+header('Cache-Control: no-store');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
-    http_response_code(405);
-    $response['message'] = 'Petición inválida.';
+    factor_reply(['message' => 'Petición inválida.'], 405);
 }
 
-if (($response['message'] ?? null) === 'success') {
-    if (!@session_regenerate_id(true)) {
-        $_SESSION = [];
-        monisys_unavailable('sesión');
+monisys_start_session();
+try {
+    $account = monisys_database('panel')->execute_query(
+        'SELECT u.usuarios_id, u.clientes_id, u.pass, u.has_expiration, u.expiration_date,
+                u.session_revision, r.nombre AS rol, t.secret_box IS NOT NULL AS enabled
+         FROM usuarios u JOIN rols r USING (rols_id)
+         LEFT JOIN account_totp t USING (usuarios_id) WHERE u.email = ?',
+        [is_string($_POST['email'] ?? null) ? $_POST['email'] : '']
+    )->fetch_assoc();
+    if (!$account || !is_string($_POST['password'] ?? null) || !password_verify($_POST['password'], $account['pass'])) {
+        factor_reply(['message' => 'Credenciales inválidas. Inténtalo de nuevo.']);
     }
-    $_SESSION['session_revision'] = (string) $userData['session_revision'];
+    if (access_expired($account)) {
+        factor_reply(['message' => 'Tu periodo de prueba ha expirado.']);
+    }
+    if ($account['enabled']) {
+        access_rotate();
+        $_SESSION['challenge'] = [
+            'id' => $account['usuarios_id'], 'revision' => (string)$account['session_revision'],
+            'until' => time() + 300,
+        ];
+        factor_reply(['message' => 'challenge']);
+    }
+    access_grant($account);
+    factor_reply(['message' => 'success']);
+} catch (Throwable) {
+    monisys_unavailable('acceso');
 }
-
-// Devuelve la respuesta como JSON
-echo json_encode($response);

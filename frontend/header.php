@@ -8,7 +8,9 @@ $monisysSections = match ($monisysRole) {
     'user' => ['inicio'],
     default => [],
 };
+$monisysSections[] = 'seguridad';
 $monisysMenu = [
+    'seguridad' => ['Mi perfil · Seguridad', 'shield-halved'],
     'inicio' => ['Inicio', 'house'],
     'clientes' => ['Empresas', 'building'],
     'hosts' => ['Hosts', 'server'],
@@ -16,7 +18,7 @@ $monisysMenu = [
     'historial' => ['Historial', 'clock-rotate-left'],
     'usuarios' => ['Usuarios', 'users'],
     'correos' => ['Correos', 'envelope'],
-    'profile' => ['Perfil', 'circle-user'],
+    'profile' => ['Mi perfil', 'circle-user'],
 ];
 $monisysPage = pathinfo($_SERVER['SCRIPT_NAME'], PATHINFO_FILENAME);
 $monisysTitle = $monisysMenu[$monisysPage][0] ?? 'MoniSys';
@@ -57,8 +59,12 @@ $monisysTitle = $monisysMenu[$monisysPage][0] ?? 'MoniSys';
             <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i><span>Tema</span>
         </button>
         <?php if (in_array('profile', $monisysSections, true)): ?>
-            <a class="ms-tool ms-profile" href="profile.php" title="Perfil" aria-label="Perfil" <?= $monisysPage === 'profile' ? 'aria-current="page"' : '' ?>>
-                <i class="fa-solid fa-circle-user" aria-hidden="true"></i><span>Perfil</span>
+            <a class="ms-tool ms-profile" href="profile.php" title="Mi perfil" aria-label="Mi perfil" <?= $monisysPage === 'profile' ? 'aria-current="page"' : '' ?>>
+                <i class="fa-solid fa-circle-user" aria-hidden="true"></i><span>Mi perfil</span>
+            </a>
+        <?php else: ?>
+            <a class="ms-tool ms-profile" href="seguridad.php" aria-label="Mi perfil">
+                <i class="fa-solid fa-circle-user" aria-hidden="true"></i><span>Mi perfil</span>
             </a>
         <?php endif; ?>
     </div>

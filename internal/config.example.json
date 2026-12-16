@@ -1,5 +1,6 @@
 {
   "panel": {
+    "totp_key": "",
     "recovery": {
       "base_url": ""
     },
