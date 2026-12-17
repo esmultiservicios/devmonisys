@@ -44,5 +44,8 @@ $_SESSION['panel_token'] ??= bin2hex(random_bytes(32));
 <script src="../asset/js/vfs_fonts.js"></script>
 <script src="../asset/js/report.js"></script>
 <?php endif; ?>
+<?php if ($module === 'alertas'): ?>
+<script src="../asset/js/alerts.js"></script>
+<?php endif; ?>
 <script src="../asset/js/operations.js"></script>
 </body></html>

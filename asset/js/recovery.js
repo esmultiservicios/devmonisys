@@ -37,13 +37,14 @@
     for (const form of [request, reset]) {
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            const button = form.querySelector('button');
+            const button = form.querySelector('button[type=submit]');
             if (button.disabled) return;
             button.disabled = true;
             const label = button.textContent;
             button.textContent = form === reset ? 'Guardando…' : 'Enviando…';
             const body = new FormData(form);
             if (form === reset) body.set('token', token);
+            const notice = accessNotice('loading', button.textContent);
             try {
                 const response = await fetch(form.getAttribute('action'), {method: 'POST', body});
                 const result = await response.json();
@@ -51,8 +52,10 @@
                     form.reset();
                     if (form === reset) form.hidden = true;
                 }
+                notice.update(response.ok ? 'success' : 'error', result.message);
                 announce(result.message, !response.ok);
             } catch {
+                notice.update('error', 'No pudimos completar la solicitud.');
                 announce('No pudimos completar la solicitud. Inténtalo de nuevo.', true);
             } finally {
                 button.textContent = label;

@@ -1,16 +1,8 @@
 const loginForm = document.querySelector('#loginForm');
 const password = document.querySelector('#password');
-const toggle = document.querySelector('#togglePassword');
 const loginError = document.querySelector('#loginError');
 const loginStatus = document.querySelector('#loginStatus');
 
-toggle.addEventListener('click', () => {
-    const visible = password.type === 'password';
-    password.type = visible ? 'text' : 'password';
-    toggle.title = visible ? 'Ocultar contraseña' : 'Mostrar contraseña';
-    toggle.setAttribute('aria-label', toggle.title);
-    toggle.firstElementChild.className = visible ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
-});
 
 loginForm.addEventListener('submit', async event => {
     event.preventDefault();
@@ -20,13 +12,14 @@ loginForm.addEventListener('submit', async event => {
     button.querySelector('span').textContent = 'Ingresando…';
     loginStatus.textContent = 'Verificando credenciales.';
     loginError.hidden = true;
+    const notice = accessNotice('loading', 'Verificando credenciales…');
     try {
         const response = await fetch(loginForm.action, {method: 'POST', body: new FormData(loginForm)});
         if (!response.ok) throw new Error();
         const {message} = await response.json();
-        if (message === 'challenge') { window.location.assign('verificar.php'); return; }
+        if (message === 'challenge') { notice.update('success', 'Contraseña comprobada.'); window.location.assign('verificar.php'); return; }
         if (message === 'success') {
-            window.location.assign('frontend/inicio.php');
+            notice.update('success', 'Sesión iniciada.'); window.location.assign('frontend/inicio.php');
             return;
         }
         loginError.textContent = /expirado/i.test(message || '')
@@ -35,6 +28,7 @@ loginForm.addEventListener('submit', async event => {
     } catch {
         loginError.textContent = 'No pudimos iniciar sesión. Inténtalo de nuevo en unos minutos.';
     }
+    notice.update('error', loginError.textContent);
     loginError.hidden = false;
     loginStatus.textContent = '';
     button.querySelector('span').textContent = 'Ingresar';

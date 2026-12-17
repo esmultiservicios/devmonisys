@@ -9,8 +9,12 @@ $company = monisys_inventory_company(is_string($module) ? $module : '');
 $db = monisys_database('panel');
 try {
     $db->set_charset('utf8mb4');
+    if ($module === 'alertas') {
+        require_once __DIR__.'/../internal/alerts.php';
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        echo json_encode(panel_data($db, $module, $company), JSON_THROW_ON_ERROR);
+        $result = $module === 'alertas' ? alert_data($db,$company) : panel_data($db,$module,$company);
+        echo json_encode($result, JSON_THROW_ON_ERROR);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_SESSION['panel_token'])
@@ -21,6 +25,11 @@ try {
     if ((int)$db->query("SELECT GET_LOCK(CONCAT(DATABASE(),'.panel'),5)")->fetch_row()[0] !== 1) {
         monisys_inventory_error(409, 'Vuelve a intentar en unos segundos.');
     }
+    if ($module === 'alertas' && ($_POST['operation'] ?? '') === 'evaluate') {
+        alert_process($db,$company);
+        echo '{"ok":true}';
+        exit;
+    }
     $db->begin_transaction();
     if (isset($legacyPanel) && $module === 'correos' && $_POST['operation'] === 'delete') {
         $row = $db->execute_query('SELECT clientes_correo_id FROM clientes_correo WHERE clientes_id=? AND email=? FOR UPDATE',
@@ -28,7 +37,11 @@ try {
         if (!$row) throw new DomainException('Destinatario no disponible.',404);
         $_POST['id'] = (string)$row[0];
     }
-    panel_write($db, $module, $company);
+    if ($module === 'alertas') {
+        alert_write($db,$company);
+    } else {
+        panel_write($db, $module, $company);
+    }
     $db->commit();
     if (isset($legacyPanel)) {
         header('Content-Type: text/plain; charset=utf-8');

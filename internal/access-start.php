@@ -8,6 +8,7 @@
     <script src="asset/js/premium-theme.js"></script>
     <script src="asset/js/access-focus.js" defer></script>
     <link rel="stylesheet" href="fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="asset/css/sweetalert2.css">
     <link rel="stylesheet" href="asset/css/premium.css">
 </head>
 <body class="access-page<?= isset($accessVariant) ? ' access-compact' : '' ?>">

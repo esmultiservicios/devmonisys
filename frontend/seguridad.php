@@ -22,7 +22,14 @@ try {
 <body>
 <?php include 'header.php'; ?>
 <main class="security">
-    <section class="security-card">
+    <section class="security-card ms-account-section" id="mi-perfil">
+        <h2>Mi perfil</h2>
+        <p><?= $monisysAccount ?> · <?= $monisysRoleLabel ?></p>
+    </section>
+    <?php if (in_array('profile', $monisysSections, true)): ?>
+        <p><a class="ms-tool" href="profile.php"><i class="fa-solid fa-building"></i> Perfil de empresa</a></p>
+    <?php endif; ?>
+    <section class="security-card ms-account-section" id="seguridad-cuenta">
         <div class="security-head">
             <div class="factor-icon"><i class="fa-solid fa-shield-halved"></i></div>
             <span><?= $factor ? 'Activa' : 'Sin activar' ?></span>
@@ -30,7 +37,10 @@ try {
         <h2>Verificación en dos pasos</h2>
         <p><?= $factor ? 'Tu cuenta está protegida. Códigos de respaldo disponibles · ' . (int)$factor[0]
             : 'Añade un código temporal a tu inicio de sesión con una aplicación autenticadora.' ?></p>
-        <form id="factor" method="post" action="../backend/factor.php">
+        <?php if ($factor): ?>
+            <button type="button" class="ms-tool" data-manage="disable"><i class="fa-solid fa-shield-halved"></i> Administrar verificación</button>
+        <?php endif; ?>
+        <form id="factor" <?= $factor ? 'hidden' : '' ?> method="post" action="../backend/factor.php">
             <input type="hidden" name="csrf" value="<?= factor_csrf() ?>">
             <?php if (!$factor): ?>
                 <input type="hidden" name="action" value="start">
@@ -74,9 +84,18 @@ try {
             <a class="ms-tool" href="seguridad.php">Ya los guardé</a>
         </div>
     </section>
+    <section class="security-card" id="backup-card">
+        <div class="factor-icon"><i class="fa-solid fa-key"></i></div>
+        <h2>Códigos de respaldo</h2>
+        <p><?= $factor ? 'Acceso de emergencia para tu cuenta.' : 'Recibirás ocho códigos al activar la verificación.' ?></p>
+        <?php if ($factor): ?>
+        <button type="button" class="ms-tool" data-manage="renew">Administrar códigos</button>
+        <?php endif; ?>
+    </section>
 </main>
 <?php include 'script.php'; ?>
 <script src="../asset/js/qr-local.js"></script>
+<script src="../asset/js/access-notices.js"></script>
 <script src="../asset/js/factor.js"></script>
 </body>
 </html>

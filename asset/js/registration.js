@@ -1,29 +1,33 @@
 const registration = document.querySelector('#registroForm');
-const registrationStatus = document.querySelector('#registrationStatus');
+const confirmation = document.querySelector('#confirmPassword');
+const password = registration.elements.pass;
+const status = document.querySelector('#registrationStatus');
+for (const field of [confirmation, password]) {
+    field.addEventListener('input', () => {
+        status.hidden = true;
+        confirmation.removeAttribute('aria-invalid');
+    });
+}
 registration.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = registration.querySelector('button[type=submit]');
-    if (button.disabled) return;
-    registrationStatus.hidden = false;
-    if (registration.elements.pass.value !== document.querySelector('#confirmPassword').value) {
-        registrationStatus.textContent = 'Las contraseñas no coinciden.';
-        document.querySelector('#confirmPassword').focus();
+    if (password.value !== confirmation.value) {
+        status.textContent = 'Las contraseñas no coinciden.';
+        status.hidden = false;
+        confirmation.setAttribute('aria-invalid', 'true');
+        confirmation.focus();
+        accessNotice('warning', status.textContent);
         return;
     }
+    const button = registration.querySelector('button[type=submit]');
     button.disabled = true;
-    registrationStatus.textContent = 'Registrando empresa…';
+    const notice = accessNotice('loading', 'Registrando empresa…');
     try {
         const response = await fetch(registration.action, {method: 'POST', body: new FormData(registration)});
-        if (!response.ok) throw new Error();
-        const message = (await response.text()).trim();
-        if (message === 'success') {
-            registration.reset();
-            registrationStatus.textContent = 'Empresa registrada. Ya puedes iniciar sesión.';
-        } else {
-            registrationStatus.textContent = message.replace(/^error(?:-existe)?:\s*/, '') || 'No se pudo registrar la empresa.';
-        }
+        const {message} = await response.json();
+        notice.update(response.ok ? 'success' : 'error', message);
+        if (response.ok) registration.reset();
     } catch {
-        registrationStatus.textContent = 'No pudimos registrar la empresa. Inténtalo más tarde.';
+        notice.update('error', 'No pudimos registrar la empresa. Inténtalo más tarde.');
     } finally {
         button.disabled = false;
     }

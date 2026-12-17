@@ -21,6 +21,8 @@
             </div>
         </aside>
     </main>
+    <script src="asset/js/sweetalert2.min.js"></script>
+    <script src="asset/js/access-notices.js"></script>
     <script src="asset/js/<?= $accessScript ?>"></script>
 </body>
 </html>

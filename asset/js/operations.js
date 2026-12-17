@@ -25,6 +25,7 @@
     const options = list => list.map(x=>'<option value="'+escape(x.id)+'">'+escape(x.nombre)+'</option>').join('');
     let data, rows, current, offset = 0;
     document.title = $('#page-title').textContent + ' · MoniSys';
+    if (page==='alertas') return window.alertPanel({space,icon,escape,options,request,modal,form});
     if (page==='servicios') return window.servicesPanel({space,icon,escape,options,request,modal,form,tool});
     if (page==='reportes') {
         window.eventReport({space,icon,escape,options,eventBars});

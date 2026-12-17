@@ -8,6 +8,32 @@
     const setup = document.querySelector('#setup');
     const saved = document.querySelector('#saved');
 
+    document.querySelectorAll('[data-manage]').forEach(control => {
+        control.addEventListener('click', () => {
+            form.hidden = false;
+            action.value = control.dataset.manage;
+            action.dispatchEvent(new Event('change'));
+            form.elements.password.focus();
+        });
+    });
+
+    const cancel = document.querySelector('#cancel-factor');
+    cancel?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const result = await Swal.fire({
+            title: '¿Volver al inicio de sesión?',
+            text: 'Se cerrará la verificación actual.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Volver',
+            cancelButtonText: 'Seguir verificando',
+            confirmButtonColor: '#a83f0d',
+            background: 'var(--ms-surface)',
+            color: 'var(--ms-text)',
+        });
+        if (result.isConfirmed) HTMLFormElement.prototype.submit.call(cancel);
+    });
+
     toggle?.addEventListener('click', () => {
         const backup = input.inputMode === 'numeric';
         input.value = '';
@@ -59,17 +85,22 @@
         if (button.disabled) return;
         button.disabled = true;
         error.hidden = true;
+        const notice = window.accessNotice?.('loading', 'Verificando…');
         try {
             const response = await fetch(form.getAttribute('action'), {method: 'POST', body: new FormData(form)});
             const result = await response.json();
             input.value = '';
             if (!response.ok) {
+                notice?.update('error', result.message);
                 error.textContent = result.message;
                 error.hidden = false;
                 input.focus();
             } else if (result.key) {
+                notice?.update('success', 'Escanea el QR y confirma el código.');
                 showSetup(result);
             } else if (result.codes) {
+                notice?.update('success', 'Guarda tus códigos de respaldo.');
+                document.querySelectorAll('[data-manage], #backup-card').forEach(item => item.hidden = true);
                 form.remove();
                 document.querySelector('.security-head span').textContent = 'Activa';
                 document.querySelector('.security-card > p').hidden = true;
@@ -81,9 +112,11 @@
                 saved.hidden = false;
                 saved.querySelector('h3').focus();
             } else if (result.ok) {
+                notice?.update('success', 'Identidad verificada.');
                 location.replace(toggle ? 'frontend/inicio.php' : 'seguridad.php');
             }
         } catch {
+            notice?.update('error', 'No se pudo completar la verificación.');
             error.textContent = 'No se pudo completar la verificación. Actualiza la página.';
             error.hidden = false;
         } finally {

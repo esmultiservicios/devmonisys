@@ -15,7 +15,7 @@ try {
         'SELECT u.usuarios_id, u.clientes_id, u.pass, u.has_expiration, u.expiration_date,
                 u.session_revision, r.nombre AS rol, t.secret_box IS NOT NULL AS enabled
          FROM usuarios u JOIN rols r USING (rols_id)
-         LEFT JOIN account_totp t USING (usuarios_id) WHERE u.email = ?',
+         LEFT JOIN account_totp t USING (usuarios_id) WHERE u.email = ? AND u.estado=1',
         [is_string($_POST['email'] ?? null) ? $_POST['email'] : '']
     )->fetch_assoc();
     if (!$account || !is_string($_POST['password'] ?? null) || !password_verify($_POST['password'], $account['pass'])) {

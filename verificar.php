@@ -27,7 +27,7 @@ require __DIR__ . '/internal/access-start.php';
     <button class="ms-primary" type="submit">Verificar y continuar <i class="fa-solid fa-arrow-right"></i></button>
 </form>
 <p class="access-recovery"><button class="ms-tool" id="switch-code" type="button">Usar un código de respaldo</button></p>
-<form method="post" action="backend/cerrar_sesion.php">
+<form id="cancel-factor" method="post" action="backend/cerrar_sesion.php">
     <button class="factor-back" type="submit">← Volver a iniciar sesión</button>
 </form>
 <?php require __DIR__ . '/internal/access-end.php'; ?>

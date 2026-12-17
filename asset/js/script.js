@@ -14,6 +14,8 @@ $(function () {
     const menu = document.querySelector('#monisys-menu');
     const overlay = document.querySelector('.ms-overlay');
     const drawerClose = document.querySelector('.ms-drawer-close');
+    const accountMenu = document.querySelector('#monisys-account-menu');
+    const accountToggle = accountMenu?.querySelector('summary');
     const mobile = matchMedia('(max-width: 860px)');
     let collapsed = false;
     let mobileOpen = false;
@@ -35,6 +37,7 @@ $(function () {
     }
 
     menu.addEventListener('click', () => {
+        if (accountMenu) accountMenu.open = false;
         if (mobile.matches) {
             if (mobileOpen) {
                 closeMenu();
@@ -69,6 +72,23 @@ $(function () {
     });
     render();
 
+    if (accountMenu) {
+        document.addEventListener('click', event => {
+            if (!accountMenu.contains(event.target) || event.target.closest('.ms-account-options a')) {
+                accountMenu.open = false;
+            }
+        });
+        accountMenu.addEventListener('focusout', event => {
+            if (event.relatedTarget && !accountMenu.contains(event.relatedTarget)) accountMenu.open = false;
+        });
+        accountMenu.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !accountMenu.open) return;
+            event.preventDefault();
+            accountMenu.open = false;
+            accountToggle.focus();
+        });
+    }
+
     fetch('../backend/llenar_profile.php', {cache: 'no-store'})
         .then(response => response.ok ? response.json() : null)
         .then(result => {
@@ -77,3 +97,4 @@ $(function () {
         })
         .catch(() => {});
 })();
+document.querySelector('#more-nav')?.addEventListener('click', () => document.querySelector('#monisys-menu').click());

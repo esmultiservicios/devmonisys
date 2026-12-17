@@ -26,12 +26,13 @@ function monisys_require_session(?string $redirect = null): void
     if ($user && isset($_SESSION['session_revision'])) {
         try {
             $account = monisys_database('panel')->execute_query(
-                'SELECT session_revision FROM usuarios WHERE usuarios_id = ?', [$user]
+                'SELECT session_revision, nombre FROM usuarios WHERE usuarios_id = ?', [$user]
             )->fetch_row();
         } catch (Throwable) {
             monisys_unavailable('validación de sesión');
         }
         if ($account && (string) $account[0] === $_SESSION['session_revision']) {
+            $_SESSION['account_name'] = (string) $account[1];
             return;
         }
     }

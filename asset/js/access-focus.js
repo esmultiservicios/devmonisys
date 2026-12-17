@@ -15,3 +15,30 @@ document.addEventListener('click', event => {
     button.title = label;
     button.firstElementChild.className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
 });
+
+for (const form of document.querySelectorAll('.access-content form')) {
+    const eyes = [...form.querySelectorAll('[data-access-password]')];
+    const action = form.querySelector('button[type="submit"]');
+    if (!eyes.length || !action) continue;
+
+    form.classList.add('access-password-order');
+    const fields = eyes.map(eye => eye.closest('.ms-field'));
+    fields.forEach(field => { field.dataset.passwordField = ''; });
+    action.after(...eyes);
+
+    function positionEyes() {
+        const formRect = form.getBoundingClientRect();
+        fields.forEach((field, index) => {
+            if (!field.getClientRects().length) return;
+            const rect = field.getBoundingClientRect();
+            eyes[index].style.setProperty('--eye-x', (rect.right - formRect.left - 7) + 'px');
+            eyes[index].style.setProperty('--eye-y', (rect.top + rect.height / 2 - formRect.top) + 'px');
+        });
+    }
+
+    const observer = new ResizeObserver(positionEyes);
+    observer.observe(form);
+    fields.forEach(field => observer.observe(field));
+    window.addEventListener('pageshow', positionEyes);
+    positionEyes();
+}

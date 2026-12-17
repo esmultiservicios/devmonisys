@@ -9,7 +9,7 @@ function monisys_inventory_company(string $module, bool $view = false): int
     $operators = ['superadmin', 'admin', 'reseller'];
     $roles = match ($module) {
         'inicio' => [...$operators, 'user'],
-        'hosts', 'servicios', 'historial', 'reportes', 'grupos', 'usuarios', 'correos' => $operators,
+        'hosts', 'servicios', 'alertas', 'historial', 'reportes', 'grupos', 'usuarios', 'correos' => $operators,
         default => [],
     };
     $company = filter_var($_SESSION['clientes_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

@@ -157,5 +157,11 @@ window.servicesPanel = ({space,icon,escape,options,request,modal,form,tool}) => 
             save(new URLSearchParams({id:row.id,operation:'delete'}));
         if(['add','templates','back','prev','next'].includes(a)) window.scrollTo(0,0);
     });
-    load().catch(e=>space.textContent=e.message);
+    load().then(()=>{
+        const id=new URLSearchParams(location.search).get('id');
+        if(!id) return;
+        const service=data.services.find(row=>String(row.id)===id);
+        if(service) editor(templateFor(service.tipo),service,true);
+        else accessNotice('info','Servicio no disponible.');
+    }).catch(e=>space.textContent=e.message);
 };
