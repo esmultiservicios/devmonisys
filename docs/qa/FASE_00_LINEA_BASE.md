@@ -20,25 +20,25 @@ Para probar sin cargar la configuración de datos heredada, se levantó un Apach
 
 | Ruta o comprobación | Resultado observado |
 | --- | --- |
-| `/` y [index.php](index.php) | **200**. El HTML procesado contiene `loginForm`, `registroForm` y `recuperarContrasenaForm`, sin código PHP crudo. |
+| `/` y [index.php](../../index.php) | **200**. El HTML procesado contiene `loginForm`, `registroForm` y `recuperarContrasenaForm`, sin código PHP crudo. |
 | Bootstrap, estilos de acceso, jQuery, Popper, Font Awesome, `scriptlogin.js` e imágenes | **200**, con tipos CSS, JavaScript e imagen según el recurso. Se comprobó la entrega de archivos. |
-| [frontend/pagina_sin_permisos.php](frontend/pagina_sin_permisos.php) | **200** con “Autorización Requerida”. Esta prueba cubre el contenido de la pantalla. La autorización de cuentas y rutas autenticadas queda pendiente. |
-| [backend/cerrar_sesion.php](backend/cerrar_sesion.php) | **302** hacia `/index.php` desde una sesión anónima. Queda pendiente comprobar la invalidación de una sesión autenticada. |
+| [frontend/pagina_sin_permisos.php](../../frontend/pagina_sin_permisos.php) | **200** con “Autorización Requerida”. Esta prueba cubre el contenido de la pantalla. La autorización de cuentas y rutas autenticadas queda pendiente. |
+| [backend/cerrar_sesion.php](../../backend/cerrar_sesion.php) | **302** hacia `/index.php` desde una sesión anónima. Queda pendiente comprobar la invalidación de una sesión autenticada. |
 | `backend/login.php`, `frontend/inicio.php`, `ping/index.php` y `backend/sendEmail.php` | **403 del Apache temporal**. La lista de acceso impidió que se ejecutara su PHP. |
 | Sintaxis | `php -n -l` pasó en **70/70** archivos PHP, tanto con 8.1.10 como con 8.5.13. El lint comprueba sintaxis. |
 
-Chrome en modo sin interfaz no abrió el canal de diagnóstico. El comportamiento interactivo de los formularios queda sin verificar en navegador. En el código, [scriptlogin.js](asset/js/scriptlogin.js) enlaza los envíos de acceso y registro y abre el formulario de recuperación. No se encontró en ese flujo un envío de recuperación implementado.
+Chrome en modo sin interfaz no abrió el canal de diagnóstico. El comportamiento interactivo de los formularios queda sin verificar en navegador. En el código, [scriptlogin.js](../../asset/js/scriptlogin.js) enlaza los envíos de acceso y registro y abre el formulario de recuperación. No se encontró en ese flujo un envío de recuperación implementado.
 
 ## Bloqueos
 
-- **Cuenta y sesión.** [backend/login.php](backend/login.php) requiere datos de `usuarios` y `rols`. Queda pendiente validar credenciales ficticias, asignación de empresa y rol, acceso a vistas autenticadas y cierre de una sesión real. La recuperación de extremo a extremo y el segundo factor siguen pendientes como flujos de producto.
+- **Cuenta y sesión.** [backend/login.php](../../backend/login.php) requiere datos de `usuarios` y `rols`. Queda pendiente validar credenciales ficticias, asignación de empresa y rol, acceso a vistas autenticadas y cierre de una sesión real. La recuperación de extremo a extremo y el segundo factor siguen pendientes como flujos de producto.
 - **Perfil, empresas, usuarios e inventario.** Los listados, altas, cambios, bajas y permisos dependen de datos en `clientes`, `usuarios`, `rols`, `hosts`, `tipos` y `clientes_correo`. Las rutas de registro pueden invocar el envío de correo. La prueba funcional requiere datos ficticios y mantener el transporte de correo inactivo.
-- **Inicio e historial.** [backend/obtener_estados.php](backend/obtener_estados.php) y [backend/llenar_historial.php](backend/llenar_historial.php) requieren el esquema y datos para comprobar estados, filtros e historial. Las referencias de tablas en PHP no bastan para verificar tipos, relaciones, índices ni restricciones.
+- **Inicio e historial.** [backend/obtener_estados.php](../../backend/obtener_estados.php) y [backend/llenar_historial.php](../../backend/llenar_historial.php) requieren el esquema y datos para comprobar estados, filtros e historial. Las referencias de tablas en PHP no bastan para verificar tipos, relaciones, índices ni restricciones.
 - **Sondeo y notificaciones.** Solo se revisaron sus puntos de entrada. No se ejecutaron `ping/index.php`, `ping/setStatus.php` ni el envío de correo. No se proporcionó una definición de cron para confirmar programación o frecuencia. No hubo conexión a WEB01.
 
 ## Orden recomendado para la Fase 01A
 
-1. **Aislar la configuración y las rutas.** Externalizar la configuración de [backend/Database.php](backend/Database.php), [ping/Database.php](ping/Database.php) y [backend/sendEmail.php](backend/sendEmail.php). Hacer explícito el entorno QA en el arranque y limitar los puntos de entrada públicos para que el sondeo y el transporte de correo queden fuera del acceso web.
+1. **Aislar la configuración y las rutas.** Externalizar la configuración de [backend/Database.php](../../backend/Database.php), [ping/Database.php](../../ping/Database.php) y [backend/sendEmail.php](../../backend/sendEmail.php). Hacer explícito el entorno QA en el arranque y limitar los puntos de entrada públicos para que el sondeo y el transporte de correo queden fuera del acceso web.
 2. **Conseguir el DDL sanitizado y montar MariaDB QA.** Obtener estructura sin filas, versión del motor, modo SQL y zona horaria. Crear una instancia local con puerto y directorio de datos propios y cargar empresas, roles, usuarios y hosts ficticios. Fijar la versión objetivo de PHP para la consola de QA y el servidor web, dado que hoy son distintas.
 3. **Cerrar primero cuenta y permisos.** Centralizar sesión, autorización por empresa y consultas parametrizadas en login, perfil y manejo de logos, empresas, usuarios y hosts. Validar después estados e historial con los mismos datos ficticios, incluidos los casos de acceso entre empresas.
 

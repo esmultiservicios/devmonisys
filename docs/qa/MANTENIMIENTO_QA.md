@@ -37,6 +37,6 @@ Los procesos y la copia de prueba se retiraron. Las capturas y registros privado
 - ping/index.php
 - ping/setStatus.php
 - AGENTS.md
-- PLAN_MAESTRO_v0.3_MANTENIMIENTO.md
-- PUBLICACION_CONTINUIDAD.md
-- MANTENIMIENTO_QA.md
+- docs/planificacion/PLAN_MAESTRO_v0.3_MANTENIMIENTO.md
+- docs/operacion/PUBLICACION_CONTINUIDAD.md
+- docs/qa/MANTENIMIENTO_QA.md

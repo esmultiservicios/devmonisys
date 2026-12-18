@@ -14,4 +14,4 @@ La publicación utiliza una ventana por instancia. El estado privado funciona co
 | Recuperación | Conservar el cierre ante fallo | Estado recovery y reintento por el propietario |
 | Alcance | Entrega de código independiente | Sin migración adicional, sin activar reglas ni modificar cron |
 
-La aceptación en Laragon se documenta en [QA](MANTENIMIENTO_QA.md). El propietario verifica los requisitos del alojamiento y ejecuta [la publicación](PUBLICACION_CONTINUIDAD.md).
+La aceptación en Laragon se documenta en [QA](../qa/MANTENIMIENTO_QA.md). El propietario verifica los requisitos del alojamiento y ejecuta [la publicación](../operacion/PUBLICACION_CONTINUIDAD.md).

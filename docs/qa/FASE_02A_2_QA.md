@@ -38,7 +38,7 @@ La fase parte del commit local `9850c5d`. El acceso Premium ofrece una solicitud
 
 ## Operación
 
-1. Aplicar [la migración 002](internal/db/002_password_recovery.sql) y [la migración 003](internal/db/003_session_revision.sql) una vez a la base correspondiente. La inicialización de QA desde cero aplica 001, 002, 003 y los datos ficticios. Tras aplicar 003, las sesiones creadas antes del cambio requieren iniciar sesión otra vez.
+1. Aplicar [la migración 002](../../internal/db/002_password_recovery.sql) y [la migración 003](../../internal/db/003_session_revision.sql) una vez a la base correspondiente. La inicialización de QA desde cero aplica 001, 002, 003 y los datos ficticios. Tras aplicar 003, las sesiones creadas antes del cambio requieren iniciar sesión otra vez.
 2. Configurar `panel.recovery.base_url` con la URL HTTPS canónica en el JSON externo de MoniSys. El trabajador usa el método SMTP de Microsoft 365 ya disponible y valida TLS. Microsoft Graph sigue pendiente. El método `qa_smtp` solo admite el MariaDB sintético `monisys_qa` y un buzón SMTP en loopback. El enlace nunca se forma a partir del encabezado Host de la solicitud.
 3. Ejecutar `php internal/recovery-worker.php` por CLI con el mismo `MONISYS_CONFIG_FILE`. Cada ejecución procesa hasta 25 solicitudes. Para uso continuo, programar su ejecución periódica con la cuenta de servicio autorizada. El trabajo de esta fase no instala ni activa ese servicio.
 

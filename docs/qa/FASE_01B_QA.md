@@ -2,7 +2,7 @@
 
 ## Fase 01B.1 · Esquema reconstruido
 
-La fuente es el código actual del panel y la lectura de `ping/Database.php` y sus llamadas. [001_monisys.sql](internal/db/001_monisys.sql) es la primera versión para una base vacía. [qa_fixtures.sql](internal/db/qa_fixtures.sql) carga exclusivamente datos ficticios de dos empresas, ocho cuentas de los cuatro roles existentes, equipos, eventos y destinatarios de prueba.
+La fuente es el código actual del panel y la lectura de `ping/Database.php` y sus llamadas. [001_monisys.sql](../../internal/db/001_monisys.sql) es la primera versión para una base vacía. [qa_fixtures.sql](../../internal/db/qa_fixtures.sql) carga exclusivamente datos ficticios de dos empresas, ocho cuentas de los cuatro roles existentes, equipos, eventos y destinatarios de prueba.
 
 | Área | Deducido del código | Decisión del esquema nuevo |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Usar la misma raíz y el mismo puerto para reiniciar los datos inicializados. Pa
 
 ### Evidencia con SQL real · 14 de diciembre de 2026
 
-Se inicializó `monisys_qa` en MariaDB 11.4.14 Win64 en `127.0.0.1:33317`, con directorio de datos independiente y sin servicio de Windows. Se ejecutó [la matriz web](internal/db/Test-MonisysQa.ps1) a través de Apache 2.4.54 y PHP 8.5.13. Pasaron **173 solicitudes web** con ocho cuentas ficticias.
+Se inicializó `monisys_qa` en MariaDB 11.4.14 Win64 en `127.0.0.1:33317`, con directorio de datos independiente y sin servicio de Windows. Se ejecutó [la matriz web](../../internal/db/Test-MonisysQa.ps1) a través de Apache 2.4.54 y PHP 8.5.13. Pasaron **173 solicitudes web** con ocho cuentas ficticias.
 
 | Flujo | Resultado observado |
 | --- | --- |
@@ -65,9 +65,9 @@ El DDL queda fuera de esta ejecución. Los resultados de inspección inicial se 
 
 | Flujo | Corrección y alcance |
 | --- | --- |
-| Permisos de módulos | [El control compartido](internal/inventory_access.php#L5) comprueba sesión, empresa válida y rol antes de abrir la conexión. Conserva los permisos del menú existente. `superadmin`, `admin` y `reseller` acceden a hosts, historial, grupos e inicio. `user` conserva inicio y estados. Un rol sin permiso recibe 403 en el servidor. |
-| Inventario | El [detalle](backend/editar_hosts.php#L6), la [modificación](backend/registrar_hosts.php#L40) y la [baja](backend/delete_hosts.php#L11) comparten un alcance con ID de host y empresa de la sesión. Un equipo inexistente o fuera de ese alcance devuelve 404. Las escrituras conservan los dos filtros. El alta toma la empresa de la sesión y la comprobación de dirección y puerto se limita a esa empresa. |
-| Historial y estados | El [historial](backend/llenar_historial.php#L18) filtra eventos por empresa y busca el equipo asociado dentro del mismo alcance. Si no encuentra un equipo propio, omite su ID y metadatos. [Estados](backend/obtener_estados.php#L3) conserva el acceso de los cuatro roles del menú y usa la empresa validada. |
+| Permisos de módulos | [El control compartido](../../internal/inventory_access.php#L5) comprueba sesión, empresa válida y rol antes de abrir la conexión. Conserva los permisos del menú existente. `superadmin`, `admin` y `reseller` acceden a hosts, historial, grupos e inicio. `user` conserva inicio y estados. Un rol sin permiso recibe 403 en el servidor. |
+| Inventario | El [detalle](../../backend/editar_hosts.php#L6), la [modificación](../../backend/registrar_hosts.php#L40) y la [baja](../../backend/delete_hosts.php#L11) comparten un alcance con ID de host y empresa de la sesión. Un equipo inexistente o fuera de ese alcance devuelve 404. Las escrituras conservan los dos filtros. El alta toma la empresa de la sesión y la comprobación de dirección y puerto se limita a esa empresa. |
+| Historial y estados | El [historial](../../backend/llenar_historial.php#L18) filtra eventos por empresa y busca el equipo asociado dentro del mismo alcance. Si no encuentra un equipo propio, omite su ID y metadatos. [Estados](../../backend/obtener_estados.php#L3) conserva el acceso de los cuatro roles del menú y usa la empresa validada. |
 | Catálogo de grupos | Las rutas de la vista, listado, alta, baja y selector aplican el rol en servidor. El código existente trata `tipos` como catálogo compartido. Su posible pertenencia por empresa queda pendiente de confirmar con el DDL y la regla del producto. |
 
 ### Comprobado localmente
@@ -89,10 +89,10 @@ Ningún flujo de esta fase se aprobó. La evidencia disponible es de inspección
 
 | Flujo | Ruta y control que falta |
 | --- | --- |
-| Acceso por rol | [Hosts](frontend/hosts.php#L3) e [historial](frontend/historial.php#L3) llaman a un [control de sesión](internal/session.php#L22) que valida la identidad sin comprobar el rol. La [comprobación del menú](asset/js/script.js#L30) corre en el navegador. Falta aplicar el permiso de cada operación en el servidor. |
-| Inventario, consulta de detalle | [backend/editar_hosts.php](backend/editar_hosts.php#L15) consulta el equipo por su ID sin comprobar que pertenezca a la empresa autorizada por la sesión. |
-| Inventario, modificación | [backend/registrar_hosts.php](backend/registrar_hosts.php#L50) lee el equipo y lo actualiza condicionando por su ID. Falta exigir el alcance de la empresa en la lectura y en ambas ramas de actualización. |
-| Inventario, eliminación | [backend/delete_hosts.php](backend/delete_hosts.php#L15) condiciona la baja por ID del equipo. La comprobación de historial no acredita que el usuario tenga permiso sobre el equipo. Falta validar rol y propiedad antes de comprobar el historial y ejecutar la baja. |
+| Acceso por rol | [Hosts](../../frontend/hosts.php) e [historial](../../frontend/historial.php) llaman a un [control de sesión](../../internal/session.php#L22) que valida la identidad sin comprobar el rol. La [comprobación del menú](../../asset/js/script.js#L30) corre en el navegador. Falta aplicar el permiso de cada operación en el servidor. |
+| Inventario, consulta de detalle | [backend/editar_hosts.php](../../backend/editar_hosts.php) consulta el equipo por su ID sin comprobar que pertenezca a la empresa autorizada por la sesión. |
+| Inventario, modificación | [backend/registrar_hosts.php](../../backend/registrar_hosts.php#L50) lee el equipo y lo actualiza condicionando por su ID. Falta exigir el alcance de la empresa en la lectura y en ambas ramas de actualización. |
+| Inventario, eliminación | [backend/delete_hosts.php](../../backend/delete_hosts.php#L15) condiciona la baja por ID del equipo. La comprobación de historial no acredita que el usuario tenga permiso sobre el equipo. Falta validar rol y propiedad antes de comprobar el historial y ejecutar la baja. |
 
 ## Bloqueado por el DDL
 
@@ -101,10 +101,10 @@ El DDL de MoniSys no apareció entre los adjuntos accesibles del chat ni en la b
 | Flujo pendiente | Evidencia y comprobación pendiente |
 | --- | --- |
 | Dos empresas, cuentas y perfiles | Importar primero la estructura revisada en MariaDB independiente y crear datos ficticios con cuentas de los roles existentes. |
-| Inicio y cierre de sesión | [Login](backend/login.php#L29) comprueba el hash y [logout](backend/cerrar_sesion.php#L15) destruye la sesión. Pendiente probar acceso válido e inválido con cuentas ficticias y rechazo tras cerrar sesión. |
+| Inicio y cierre de sesión | [Login](../../backend/login.php#L29) comprueba el hash y [logout](../../backend/cerrar_sesion.php#L15) destruye la sesión. Pendiente probar acceso válido e inválido con cuentas ficticias y rechazo tras cerrar sesión. |
 | Acceso por rol | Medir para cada rol un permiso concedido y un permiso denegado por el servidor. La brecha estática descrita impide aprobar el control. |
-| Listado de inventario | [backend/llenar_hosts.php](backend/llenar_hosts.php#L19) filtra el listado por la empresa de la sesión. Pendiente comprobar que incluya el equipo propio y excluya el ajeno. El detalle y las mutaciones requieren resultados separados. |
-| Estados | [backend/obtener_estados.php](backend/obtener_estados.php#L11) toma la empresa de la sesión y [la consulta](backend/Database.php#L25) filtra por ella. Pendiente comprobar que devuelva estados propios y excluya los ajenos. |
-| Historial | [backend/llenar_historial.php](backend/llenar_historial.php#L19) filtra los eventos por empresa. La [consulta del equipo asociado](backend/llenar_historial.php#L29) usa solo su ID. Revisar si el DDL garantiza que evento y equipo pertenecen a la misma empresa y comprobar la exclusión de datos ajenos en QA. |
+| Listado de inventario | [backend/llenar_hosts.php](../../backend/llenar_hosts.php#L19) filtra el listado por la empresa de la sesión. Pendiente comprobar que incluya el equipo propio y excluya el ajeno. El detalle y las mutaciones requieren resultados separados. |
+| Estados | [backend/obtener_estados.php](../../backend/obtener_estados.php#L11) toma la empresa de la sesión y [la consulta](../../backend/Database.php#L25) filtra por ella. Pendiente comprobar que devuelva estados propios y excluya los ajenos. |
+| Historial | [backend/llenar_historial.php](../../backend/llenar_historial.php#L19) filtra los eventos por empresa. La [consulta del equipo asociado](../../backend/llenar_historial.php#L29) usa solo su ID. Revisar si el DDL garantiza que evento y equipo pertenecen a la misma empresa y comprobar la exclusión de datos ajenos en QA. |
 
 No se modificaron el esquema, el código ni las instalaciones de base de datos. No se accedió a WEB01, no se ejecutaron sondeos y no se enviaron correos.

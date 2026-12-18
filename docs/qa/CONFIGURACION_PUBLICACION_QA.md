@@ -10,7 +10,7 @@ Se revisaron en solo lectura estos archivos bajo C:/laragon/www/zynko.
 - app/Support/Environment.php define zynkoEnvFile. Una variable de proceso ZYNKO_ENV_FILE explícita tiene prioridad. En Windows busca C:/credentials/zynko/.env y C:/laragon/credentials/zynko/.env. En WEB01 usa /home/esmultiservicios/credentials/zynko/.env. public/index.php, websocket/server.php, bin/service-monitor.php y bin/zynko-php.sh utilizan ese resolvedor.
 - public/install.php comprueba el directorio privado y escribe la configuración inicial mediante writeEnv, con umask 0077 y apertura exclusiva. app/Support/EnvManager.php utiliza la misma ubicación para cambios posteriores con bloqueo, respaldo y reemplazo.
 
-MoniSys conserva el publicador PHP de su receta y la plantilla propia internal/config.example.json. Solo adopta el patrón de ubicación compartida y creación exclusiva. El nuevo módulo internal/configuration.php da servicio a la web, CLI, sonda y workers. La sonda obtiene el directorio de estado sin leer el JSON ni abrir la BD. La ubicación seleccionada para WEB01 es /home/esmultiservicios/credentials/monisys/config.json. El archivo y su base de producción siguen pendientes de verificación del propietario. Ver [aprovisionamiento y continuidad](PUBLICACION_CONTINUIDAD.md).
+MoniSys conserva el publicador PHP de su receta y la plantilla propia internal/config.example.json. Solo adopta el patrón de ubicación compartida y creación exclusiva. El nuevo módulo internal/configuration.php da servicio a la web, CLI, sonda y workers. La sonda obtiene el directorio de estado sin leer el JSON ni abrir la BD. La ubicación seleccionada para WEB01 es /home/esmultiservicios/credentials/monisys/config.json. El archivo y su base de producción siguen pendientes de verificación del propietario. Ver [aprovisionamiento y continuidad](../operacion/PUBLICACION_CONTINUIDAD.md).
 
 ## Evidencia de QA
 
@@ -31,9 +31,9 @@ La simulación empleó el servidor HTTP de PHP y rutas completas de Windows para
 
 ## Inventario del ajuste
 
-- CONFIGURACION_PUBLICACION_QA.md
-- CONFIGURACION_Y_ACCESO.md
-- PUBLICACION_CONTINUIDAD.md
+- docs/qa/CONFIGURACION_PUBLICACION_QA.md
+- docs/operacion/CONFIGURACION_Y_ACCESO.md
+- docs/operacion/PUBLICACION_CONTINUIDAD.md
 - internal/configuration.php
 - internal/db/publish.php
 - internal/maintenance.php

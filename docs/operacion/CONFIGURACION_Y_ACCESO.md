@@ -1,11 +1,11 @@
 # MoniSys · Configuración segura y acceso web
 
-13 de diciembre de 2026 · Continuación de [la línea base](FASE_00_LINEA_BASE.md)
+13 de diciembre de 2026 · Continuación de [la línea base](../qa/FASE_00_LINEA_BASE.md)
 
 ## Configuración externa
 
-- Copiar [la plantilla sin secretos](internal/config.example.json) a una ubicación protegida fuera del repositorio y de todos los DocumentRoot. Por ejemplo, `C:/laragon/etc/monisys/qa.json` queda fuera de `C:/laragon/www`. Limitar mediante permisos del sistema quién puede leer ese archivo.
-- Publicación, web, sonda y workers comparten [el resolvedor privado](internal/configuration.php). Con el entorno limpio de WEB01 usan `/home/esmultiservicios/credentials/monisys/config.json`. En este Laragon usan `C:/laragon/credentials/monisys/config.json`, calculado desde la carpeta que contiene www. Confirmar directorio y propietario en WEB01 antes del [aprovisionamiento inicial](PUBLICACION_CONTINUIDAD.md).
+- Copiar [la plantilla sin secretos](../../internal/config.example.json) a una ubicación protegida fuera del repositorio y de todos los DocumentRoot. Por ejemplo, `C:/laragon/etc/monisys/qa.json` queda fuera de `C:/laragon/www`. Limitar mediante permisos del sistema quién puede leer ese archivo.
+- Publicación, web, sonda y workers comparten [el resolvedor privado](../../internal/configuration.php). Con el entorno limpio de WEB01 usan `/home/esmultiservicios/credentials/monisys/config.json`. En este Laragon usan `C:/laragon/credentials/monisys/config.json`, calculado desde la carpeta que contiene www. Confirmar directorio y propietario en WEB01 antes del [aprovisionamiento inicial](PUBLICACION_CONTINUIDAD.md).
 - Una ruta absoluta explícita en `MONISYS_CONFIG_FILE` tiene prioridad. Se conserva para entornos aislados, por ejemplo `FcgidInitialEnv MONISYS_CONFIG_FILE "C:/laragon/etc/monisys/qa.json"`. Si la ruta explícita falla, se detiene la lectura. Alinear cualquier excepción en web, CLI y cron. En WEB01 la instalación convencional funciona con la variable ausente en todos ellos.
 - Completar `panel.database` y `monitor.database` con sus cuentas asignadas. El inicio de sesión y las demás rutas que solo necesitan datos leen únicamente su sección de BD. Cada operación que necesita correo exige la configuración de transporte de su propio proceso.
 - La aplicación devuelve HTTP 503 con un mensaje genérico ante configuración ausente o inválida. Los procesos CLI terminan con código 1. El registro de errores identifica el componente sin publicar la ruta del archivo, los valores ni el mensaje del proveedor.
