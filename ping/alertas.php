@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__.'/../internal/runtime.php';
 monisys_cli_only();
+maintenance_worker('alerts');
 require_once __DIR__.'/../internal/panel_data.php';
 require_once __DIR__.'/../internal/alerts.php';
 $db=monisys_database('panel');

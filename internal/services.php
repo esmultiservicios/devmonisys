@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/maintenance.php';
 const SERVICE_STATES = ['Operativo','Degradado','Caído','Sin datos','Lectura vencida','Pausado'];
 
 function service_number(string $key, int $max, int $min = 1): int
@@ -63,7 +64,12 @@ function service_state(array $row, int $now): array
 {
     if (!$row['activo'] || !$row['equipo']) return ['Pausado',$row['equipo']?'Monitoreo pausado manualmente':'Dispositivo pausado'];
     if (!$row['fecha']) return ['Sin datos','Esperando la primera comprobación'];
-    if ($now - strtotime($row['fecha'].' UTC') >= $row['vigencia']*60) return ['Lectura vencida','Última lectura fuera de vigencia'];
+    $last = strtotime($row['fecha'].' UTC');
+    $validity = $row['vigencia']*60;
+    if ($now >= $last+$validity) {
+        if ($now < maintenance_deadline($last,$validity,null,$row['host'] ?? '')) return ['Sin datos','Esperando una medición tras la pausa programada'];
+        return ['Lectura vencida','Última lectura fuera de vigencia'];
+    }
     if (!$row['correcto']) return ['Caído',$row['motivo']];
     $tls = $row['tipo'] === 'TLS';
     if ($tls ? $row['valor'] <= $row['umbral'] : $row['valor'] > $row['umbral']) {

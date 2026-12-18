@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../internal/runtime.php';
 monisys_cli_only();
+maintenance_worker(($argv[1] ?? '') === '--servicios' ? 'services' : 'hosts');
 
 date_default_timezone_set("America/Tegucigalpa");
 

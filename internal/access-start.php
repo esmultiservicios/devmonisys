@@ -1,3 +1,4 @@
+<?php require_once __DIR__.'/runtime.php'; ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,6 +7,7 @@
     <title><?= htmlspecialchars($accessTitle, ENT_QUOTES, 'UTF-8') ?> · MoniSys</title>
     <link rel="icon" href="img/icono.png">
     <script src="asset/js/premium-theme.js"></script>
+    <script src="asset/js/availability.js" defer></script>
     <script src="asset/js/access-focus.js" defer></script>
     <link rel="stylesheet" href="fontawesome/css/all.min.css">
     <link rel="stylesheet" href="asset/css/sweetalert2.css">

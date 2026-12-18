@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/services.php';
+require_once __DIR__.'/maintenance.php';
 const ALERT_CAUSES = ['latency','offline','stale'];
 
 function alerts_enabled(mysqli $db): bool
@@ -88,6 +89,7 @@ function alert_evaluate(mysqli $db, array $r): void
     $cursor = $r['cursor_id'];
     $period = 60*$r['frecuencia'];
     $deadline = $period + min(30,intdiv($period,2));
+    $window = maintenance_state();
     $paused = !$r['device_on'] || !$r['activo'];
     $rows = panel_rows($db,'SELECT id,fecha,valor,correcto,motivo FROM servicio_lecturas
         WHERE clientes_id=? AND servicio_id=? AND revision=? AND destino=? AND id>? AND fecha<=? ORDER BY id FOR UPDATE',
@@ -114,11 +116,13 @@ function alert_evaluate(mysqli $db, array $r): void
         $at=strtotime($row['fecha'].' UTC');
         $cursor=$row['id'];
         if ($at < $last && $r['revision']==$r['actual']) continue;
-        if ($at >= $last+$deadline) $step(null,$last+$deadline);
+        $due = maintenance_deadline($last,$deadline,$window,$r['host']);
+        if ($at >= $due) $step(null,$due);
         $step($row,$at);
         $last=$at;
     }
-    if (!$paused && $now >= $last+$deadline) $step(null,$last+$deadline);
+    $due = maintenance_deadline($last,$deadline,$window,$r['host']);
+    if (!$paused && $now >= $due) $step(null,$due);
     $db->execute_query('UPDATE alerta_reglas SET cursor_id=?,racha=?,ultima=?,revision=?
         WHERE clientes_id=? AND servicio_id=? AND causa=?',
         [$cursor,$streak,gmdate('Y-m-d H:i:s',$last),$r['actual'],...$key]);

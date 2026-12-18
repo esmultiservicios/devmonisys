@@ -1,35 +1,5 @@
-# monisys.app: confirmar esta ruta en cPanel → Domains → Document Root
-# antes de autorizar el primer despliegue.
 ---
 deployment:
   tasks:
-    - >-
-      /bin/bash -c '
-      set -euo pipefail;
-      destination=/home/esmultiservicios/public_html/monisys.app;
-      if [[ ! -d "$destination" ]]; then
-        printf "Document Root inexistente: %s\n" "$destination" >&2;
-        exit 1;
-      fi;
-      git ls-files -z -- .htaccess index.php recuperar.php registro.php verificar.php
-      asset/ backend/ fontawesome/css/ fontawesome/webfonts/
-      frontend/ img/ internal/ phpmailer/ ping/ |
-      while IFS= read -r -d "" file; do
-        case "$file" in
-          internal/db/*|ping/zynko_pilot.php) continue ;;
-          .htaccess|index.php|recuperar.php|registro.php|verificar.php) ;;
-          */.*) continue ;;
-          asset/css/*.css|asset/js/*.js|asset/js/*.LICENSE.txt|
-          fontawesome/css/*.css|fontawesome/webfonts/*.ttf|fontawesome/webfonts/*.woff2|
-          img/*.png|img/*.jpg|img/*.jpeg|img/*.gif|img/*.svg|img/*.webp) ;;
-          backend/*.php|frontend/*.php|internal/*.php|phpmailer/*.php|
-          ping/Database.php|ping/index.php|ping/setStatus.php|ping/alertas.php|
-          ping/phpmailer/*.php) ;;
-          *) continue ;;
-        esac;
-        if [[ ! -f "$file" || -L "$file" ]]; then
-          printf "Archivo de origen no válido: %s\n" "$file" >&2;
-          exit 1;
-        fi;
-        cp --parents --remove-destination -- "$file" "$destination";
-      done'
+    # Confirmar Document Root en Domains antes de la primera instalación.
+    - php internal/db/publish.php deploy /home/esmultiservicios/public_html/monisys.app https://monisys.app

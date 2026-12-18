@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/maintenance.php';
 // Solo se llama desde setStatus.php --servicios. El panel no puede conceder destinos.
 function service_target(array $service, array $targets): ?array
 {
@@ -29,13 +30,16 @@ function service_measure(array $target, ?int $expected): array
             $reason = 'Sin respuesta ICMP';
             break;
         case 'TCP':
-            $ok = checkService($ip,$port,4);
+            $socket = @fsockopen($ip,$port,$errno,$error,4);
+            $ok = (bool)$socket;
+            if ($socket) fclose($socket);
             break;
         case 'TLS':
             $ssl = ['peer_name'=>$host,'capture_peer_cert'=>true,'verify_peer'=>true,'verify_peer_name'=>true];
             if (isset($target['ca'])) $ssl['cafile'] = $target['ca'];
             $stream = @stream_socket_client("tls://$ip:$port",$errno,$error,4,STREAM_CLIENT_CONNECT,
                 stream_context_create(['ssl'=>$ssl]));
+            if (!$stream && network_unreachable($errno)) return [null,null,'Sin conectividad del sondeo'];
             if (!$stream) return [0,null,'No se pudo validar el certificado TLS'];
             $cert = openssl_x509_parse(stream_context_get_params($stream)['options']['ssl']['peer_certificate']);
             fclose($stream);
@@ -51,13 +55,21 @@ function service_measure(array $target, ?int $expected): array
             if (isset($target['ca'])) curl_setopt($handle,CURLOPT_CAINFO,$target['ca']);
             $received = curl_exec($handle);
             $code = curl_getinfo($handle,CURLINFO_RESPONSE_CODE);
+            $errno = curl_getinfo($handle,CURLINFO_OS_ERRNO);
             $ok = $received && $code === $expected;
             if ($received) $reason = "HTTP $code · se esperaba $expected";
             break;
         default:
             throw new LogicException('Tipo de servicio no admitido.');
     }
+    if (!$ok && network_unreachable($errno ?? 0)) return [null,null,'Sin conectividad del sondeo'];
     return [(int)$ok,round((hrtime(true)-$start)/1e6,2),$ok?'Respuesta correcta':$reason];
+}
+
+function network_unreachable(int $errno): bool
+{
+    // ENETDOWN / ENETUNREACH on Linux and Winsock. A refused connection is a real reading.
+    return in_array($errno,[100,101,10050,10051],true);
 }
 
 function service_cycle(mysqli $db): void
@@ -70,7 +82,14 @@ function service_cycle(mysqli $db): void
     while ($row = $rows->fetch_assoc()) {
         $target = service_target($row,$targets);
         if (!$target) continue;
+        $platform = strtolower(rtrim($target['host'],'.')) === 'monisys.app';
+        if ($platform && maintenance_state()['stage'] !== 'ready') continue;
         [$ok,$value,$message] = service_measure($target,$row['esperado']);
+        if ($platform && maintenance_state()['stage'] !== 'ready') continue;
+        if ($ok === null) {
+            error_log('MoniSys: sin conectividad del sondeo. Medición omitida.');
+            continue;
+        }
         $db->execute_query('INSERT INTO servicio_lecturas(clientes_id,servicio_id,revision,destino,fecha,correcto,valor,motivo)
             SELECT s.clientes_id,s.id,s.revision,h.host,UTC_TIMESTAMP(),?,?,? FROM servicios s
             JOIN hosts h ON h.clientes_id=s.clientes_id AND h.hosts_id=s.hosts_id

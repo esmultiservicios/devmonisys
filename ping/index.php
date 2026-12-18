@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../internal/runtime.php';
 monisys_cli_only();
+maintenance_worker('notifications');
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;

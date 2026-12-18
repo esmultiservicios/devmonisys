@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/maintenance.php';
+maintenance_gate();
 
 function monisys_unavailable(string $component): never
 {
@@ -11,6 +13,7 @@ function monisys_unavailable(string $component): never
     }
 
     http_response_code(503);
+    header('Retry-After: 10');
     header('Content-Type: application/json; charset=UTF-8');
     header('Cache-Control: no-store');
     echo json_encode($response, JSON_UNESCAPED_UNICODE);

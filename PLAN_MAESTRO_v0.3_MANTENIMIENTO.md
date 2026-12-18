@@ -1,0 +1,17 @@
+# Plan Maestro v0.3 · Anexo de mantenimiento Premium
+
+Este anexo documenta la entrega local sobre 548e7df. El documento maestro original queda pendiente de cotejo cuando esté disponible en el proyecto.
+
+## Publicaciones y continuidad
+
+La publicación utiliza una ventana por instancia. El estado privado funciona con la base principal fuera de servicio. El despliegue termina al validar archivos, esquema y respuesta HTTP. La recuperación exige una nueva comprobación satisfactoria.
+
+| Área | Criterio | Implementación |
+|---|---|---|
+| Experiencia | Propuesta aprobada, español e inglés, claro y oscuro, escritorio y móvil | Logo oficial, etapa, estimación histórica, comprobación manual y automática |
+| Operaciones | Finalizar solicitudes admitidas y retener sesiones válidas | Bloqueos compartidos, 503 con Retry-After antes de iniciar sesión, regreso GET |
+| Monitoreo | Conservar mediciones y eventos | Continuidad de workers compatibles, exclusión por tarea e intervalos de pausa |
+| Recuperación | Conservar el cierre ante fallo | Estado recovery y reintento por el propietario |
+| Alcance | Entrega de código independiente | Sin migración adicional, sin activar reglas ni modificar cron |
+
+La aceptación en Laragon se documenta en [QA](MANTENIMIENTO_QA.md). El propietario verifica los requisitos del alojamiento y ejecuta [la publicación](PUBLICACION_CONTINUIDAD.md).

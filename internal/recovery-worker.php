@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/recovery.php';
 monisys_cli_only();
+maintenance_worker('mail');
 
 require_once __DIR__ . '/../phpmailer/Exception.php';
 require_once __DIR__ . '/../phpmailer/PHPMailer.php';
