@@ -68,7 +68,7 @@ function manifest(): array
         ensure(is_file($file) && !is_link($file),'Origen inválido');
         $result[$file] = hash_file('sha256',$file);
     }
-    foreach (['index.php','.htaccess','internal/runtime.php','internal/maintenance.php','internal/maintenance-view.php',
+    foreach (['index.php','.htaccess','internal/configuration.php','internal/runtime.php','internal/maintenance.php','internal/maintenance-view.php',
         'availability.php','asset/css/maintenance.css','asset/js/availability.js','backend/panel.php',
         'frontend/servicios.php','frontend/alertas.php','frontend/reportes.php'] as $required) {
         ensure(isset($result[$required]),"Falta $required");
@@ -76,16 +76,45 @@ function manifest(): array
     return $result;
 }
 
+function validate_database(array $config): void
+{
+    $key = $config['panel']['totp_key'] ?? null;
+    ensure(is_string($key) && strlen((string)base64_decode($key,true))===32,'Clave TOTP ausente o inválida');
+    $db = monisys_connect($config,'panel');
+    $tables = [
+        'usuarios'=>'usuarios_id,clientes_id,rols_id,email,pass,estado,has_expiration,expiration_date,session_revision',
+        'rols'=>'rols_id,nombre','clientes'=>'clientes_id,empresa,rtn','clientes_correo'=>'clientes_id,email',
+        'tipos'=>'tipos_id,nombre','hosts'=>'hosts_id,clientes_id,host,activo','logs'=>'clientes_id,hosts_id,fecha,mensaje',
+        'password_recovery_limits'=>'bucket,period,attempts','password_recovery_requests'=>'id,email,expires_at',
+        'password_recovery_tokens'=>'token_hash,usuarios_id,expires_at','account_totp'=>'usuarios_id,secret_box,last_step,backup_hashes',
+        'servicios'=>'clientes_id,id,revision,activo,baja','servicio_lecturas'=>'id,servicio_id,revision,fecha,correcto',
+        'alerta_reglas'=>'clientes_id,servicio_id,causa,activa,cursor_id','incidentes'=>'clientes_id,servicio_id,causa,abierto',
+    ];
+    foreach ($tables as $table=>$columns) {
+        try {
+            if (@$db->query("SELECT $columns FROM $table LIMIT 0")) continue;
+        } catch (mysqli_sql_exception) {
+            // Surface only the known table name, never the driver's message.
+        }
+        throw new MonisysConfigError("Esquema incompatible o lectura denegada ($table)");
+    }
+    $db->close();
+    $monitor = $config['monitor']['database'] ?? [];
+    if (!is_array($monitor)) throw new MonisysConfigError('Configuración de monitor inválida');
+    if (!empty($config['monitor']['targets']) || !empty($config['monitor']['mail']['method'])
+        || array_filter(array_diff_key($monitor,['port'=>true]))) {
+        foreach (['host','port','name'] as $field) {
+            ensure(($monitor[$field] ?? null)===$config['panel']['database'][$field],'Destino de monitor incompatible');
+        }
+        $worker = monisys_connect($config,'monitor');
+        $worker->close();
+    }
+}
+
 function validate_site(string $root,string $url,array $files): void
 {
     foreach ($files as $file=>$hash) ensure(hash_file('sha256',"$root/$file")===$hash,"Copia $file");
-    require_once dirname(__DIR__).'/runtime.php';
-    $db = monisys_database('panel');
-    foreach (['usuarios'=>'usuarios_id,session_revision','account_totp'=>'secret_box','servicios'=>'id,revision',
-        'servicio_lecturas'=>'fecha','alerta_reglas'=>'activa','incidentes'=>'abierto','logs'=>'fecha',
-        'password_recovery_tokens'=>'token_hash','password_recovery_requests'=>'email','password_recovery_limits'=>'bucket'] as $table=>$columns) {
-        ensure((bool)$db->query("SELECT $columns FROM $table LIMIT 0"),"Esquema $table");
-    }
+    validate_database(monisys_read_config(monisys_config_path($root)));
     foreach (['availability.php'=>503,'index.php'=>503,'backend/panel.php?module=servicios'=>503,
         'asset/js/availability.js'=>200] as $path=>$expected) {
         $request = curl_init("$url/$path");
@@ -101,15 +130,47 @@ function validate_site(string $root,string $url,array $files): void
 $command = $argv[1] ?? '';
 $root = realpath($argv[2] ?? '');
 $url = rtrim($argv[3] ?? '','/');
-$dir = maintenance_dir();
+
 $active = false;
 try {
-    ensure(in_array($command,['deploy','hold'],true) && $root && is_dir($root) && is_writable($root)
+    ensure(in_array($command,['deploy','hold','check','provision'],true) && $root && is_dir($root) && is_writable($root)
         && $root!==dirname(__DIR__,2) && preg_match('~^https://monisys\.app$|^http://127\.0\.0\.1:\d+$~D',$url),'Destino');
-    ensure($dir && is_file(getenv('MONISYS_CONFIG_FILE',true)) && is_writable(dirname($dir))
-        && stripos(realpath(getenv('MONISYS_CONFIG_FILE',true)),$root.DIRECTORY_SEPARATOR)!==0,'Configuración privada');
+    echo monisys_config_override() !== null
+        ? "MONISYS_CONFIG_FILE definida. Se valida la ruta explícita.\n"
+        : "MONISYS_CONFIG_FILE ausente. Se valida la ruta privada convencional.\n";
+    $file = monisys_config_path($root);
+    $dir = maintenance_dir();
+    ensure($dir && is_writable(dirname($dir)) && !is_link($dir)
+        && (!is_dir($dir) || is_writable($dir)),'Directorio de mantenimiento inválido o sin escritura');
     ensure(PHP_VERSION_ID>=80200 && extension_loaded('mysqli') && extension_loaded('curl')
         && function_exists('shell_exec') && function_exists('token_get_all'),'PHP');
+    if ($command==='provision') {
+        ensure(!file_exists($file),'Ya existe configuración privada. Se conserva.');
+        $pending = dirname($file).'/config.pending.json';
+        validate_database(monisys_read_config($pending,$contents));
+        // Exclusive creation also works on hosts that disallow hard links.
+        $output = @fopen($file,'xb');
+        ensure((bool)$output,'No se pudo crear el archivo privado de forma exclusiva');
+        $written = @fwrite($output,$contents)===strlen($contents) && @fflush($output);
+        fclose($output);
+        if (!$written) {
+            @unlink($file);
+            throw new MonisysConfigError('Escritura privada incompleta. Verificar espacio disponible');
+        }
+        ensure(@file_get_contents($pending)===$contents && @unlink($pending),
+            'Configuración instalada. Revisar la copia pendiente del directorio privado');
+        echo "Aprovisionamiento verificado.\n";
+        exit;
+    }
+    $config = monisys_read_config($file);
+    if ($command!=='hold') {
+        validate_database($config);
+        echo "Configuración y conexión verificadas.\n";
+    }
+    if ($command==='check') {
+        echo "Esquema verificado.\n";
+        exit;
+    }
     chdir(dirname(__DIR__,2));
     $files = manifest();
     if (!is_dir($dir)) ensure(mkdir($dir,0700),'Directorio privado');

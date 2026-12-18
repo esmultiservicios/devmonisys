@@ -27,42 +27,11 @@ function monisys_configuration(): array
         return $config;
     }
 
-    $location = getenv('MONISYS_CONFIG_FILE', true);
-    $file = is_string($location) && $location !== '' && !str_contains($location, "\0")
-        ? @realpath($location)
-        : false;
-    if ($file === false || !@is_file($file)) {
-        monisys_unavailable('configuración');
+    try {
+        return $config = monisys_read_config(monisys_config_path());
+    } catch (MonisysConfigError $error) {
+        monisys_unavailable($error->getMessage());
     }
-
-    $projectRoot = dirname(__DIR__);
-    // Laragon también puede servir el proyecto desde el DocumentRoot general.
-    $roots = [$projectRoot, $_SERVER['DOCUMENT_ROOT'] ?? ''];
-    $laragonWebRoot = PHP_OS_FAMILY === 'Windows' ? @realpath('C:/laragon/www') : false;
-    if ($laragonWebRoot !== false) {
-        $roots[] = $laragonWebRoot;
-    }
-    $path = str_replace('\\', '/', $file);
-    foreach ($roots as $root) {
-        if ($root === '' || ($canonicalRoot = @realpath($root)) === false) {
-            continue;
-        }
-        $prefix = rtrim(str_replace('\\', '/', $canonicalRoot), '/') . '/';
-        $insideRoot = PHP_OS_FAMILY === 'Windows'
-            ? strncasecmp($path, $prefix, strlen($prefix)) === 0
-            : str_starts_with($path, $prefix);
-        if ($insideRoot) {
-            monisys_unavailable('ubicación de configuración');
-        }
-    }
-
-    $contents = @file_get_contents($file);
-    $decoded = is_string($contents) ? json_decode($contents, true) : null;
-    if (!is_array($decoded)) {
-        monisys_unavailable('configuración');
-    }
-
-    return $config = $decoded;
 }
 
 function monisys_service_settings(mixed $settings, string $service, array $strings): array
@@ -81,20 +50,11 @@ function monisys_service_settings(mixed $settings, string $service, array $strin
 
 function monisys_database(string $process): mysqli
 {
-    $db = monisys_service_settings(
-        monisys_configuration()[$process]['database'] ?? null,
-        'base de datos',
-        ['host', 'name', 'username', 'password']
-    );
     try {
-        $connection = @new mysqli($db['host'], $db['username'], $db['password'], $db['name'], $db['port']);
-        if ($connection->connect_errno === 0) {
-            return $connection;
-        }
-    } catch (mysqli_sql_exception | Error) {
-        // El diagnóstico público no incluye mensajes del controlador ni datos de conexión.
+        return monisys_connect(monisys_configuration(), $process);
+    } catch (MonisysConfigError $error) {
+        monisys_unavailable($error->getMessage());
     }
-    monisys_unavailable('conexión de base de datos');
 }
 
 function monisys_mail_settings(string $process): array

@@ -1,14 +1,14 @@
 <?php
-// The web pool and CLI share the same external configuration path and OS account.
+require_once __DIR__.'/configuration.php';
+
 function maintenance_dir(): ?string
 {
-    $config = getenv('MONISYS_CONFIG_FILE', true);
-    if (!$config || !($directory = realpath(dirname($config)))) return null;
-    foreach ([dirname(__DIR__), $_SERVER['DOCUMENT_ROOT'] ?? '', PHP_OS_FAMILY === 'Windows' ? 'C:/laragon/www' : ''] as $root) {
-        if (!$root || !($base = realpath($root))) continue;
-        if (stripos($directory.DIRECTORY_SEPARATOR, $base.DIRECTORY_SEPARATOR) === 0) return null;
+    try {
+        $file = monisys_config_path();
+        return dirname($file).'/.maintenance-'.hash('sha256',basename($file));
+    } catch (MonisysConfigError) {
+        return null;
     }
-    return $directory.'/.maintenance-'.hash('sha256',basename($config));
 }
 
 function maintenance_state(): array
