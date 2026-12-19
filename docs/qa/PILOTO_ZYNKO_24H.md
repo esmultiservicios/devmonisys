@@ -1,5 +1,11 @@
 # Piloto HTTPS de ZYNKO durante 24 horas
 
+## Cierre de la ventana
+
+La consulta de solo lectura a MySQL local recuperó 283 lecturas en 283 de los 288 intervalos previstos (98,3 %). Cinco intervalos quedaron sin medición. Hubo 119 lecturas operativas, 145 degradadas con el umbral de 1000 ms y 19 clasificadas como caídas por el sondeo. Las 283 duraciones, incluidas las fallidas, dieron una mediana de 1039,22 ms y un máximo de 29669,32 ms.
+
+**Decisión del piloto.** Mantener desactivadas las reglas habituales. El umbral de 1000 ms deja en Degradado 145 de 264 comprobaciones correctas. El agregado no distingue indisponibilidad del destino de fallos del sondeo, y los cinco intervalos vacíos solo acreditan ausencia de lectura. Para una futura prueba autorizada, separar latencia de respuestas correctas, fallos de conexión y lecturas ausentes. Revisar los motivos y las rachas antes de elegir umbrales o activar reglas. La base habitual local registró cero reglas activas al cierre de esta revisión.
+
 La tarea de Windows **MoniSys - ZYNKO HTTPS - Piloto 24h** ejecuta el trabajador local de MoniSys cada cinco minutos, desde el 16 de diciembre de 2026 a las 19:10:30 hasta el 17 de diciembre a las 19:10:30, hora de Honduras. Usa la sesión de Windows de la cuenta que registró la tarea. Laragon y MySQL deben permanecer disponibles durante la ventana.
 
 Se autorizó únicamente el servicio 1 de ES MULTISERVICIOS en `https://zynkocloud.app/`, IPv4 `13.140.230.254`, puerto 443, código esperado 200 y umbral de 1000 ms. La conexión y la autorización se leen del archivo privado existente. El lanzador comprueba el destino y la ventana antes de llamar al trabajador. Usa un bloqueo de MySQL y omite intervalos que ya tienen lectura. El Programador ignora ejecuciones simultáneas y limita cada proceso a un minuto.

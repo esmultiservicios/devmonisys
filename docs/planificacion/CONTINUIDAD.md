@@ -1,5 +1,17 @@
 # Continuidad y recuperación
 
+## Estado de las entregas sobre b8b059e
+
+| Entrega | Estado y evidencia | Siguiente paso |
+| --- | --- | --- |
+| Piloto ZYNKO | Ventana analizada. 283 de 288 intervalos, 119 operativas, 145 degradadas, 19 caídas según el sondeo y cinco intervalos sin dato. Cero reglas activas en la base habitual local. [Cierre](../qa/PILOTO_ZYNKO_24H.md) | Mantener desactivadas las reglas. |
+| Alertas e incidentes | QA acreditado y cambios incluidos en 3c75776 junto con Mi perfil, Registro/Acceso y el piloto. Dependencia 005 → 006. [QA](../qa/ALERTAS_INCIDENTES_QA.md) | Comprobar 005 y 006 en el destino y mantener el bloqueo de activación fuera de QA. |
+| Mi perfil | Menú de cuenta, identidad, tema y Seguridad incluidos en 3c75776. La evidencia existente cubre el flujo de Seguridad y TOTP anterior al ajuste visual. [QA del segundo factor](../qa/FASE_02A_3_QA.md) | Comprobar el menú y la navegación de Seguridad con una cuenta autorizada. Conserva 003 y 004 sin SQL nuevo. |
+| Mantenimiento Premium | 4673c38 con QA local. El primer intento en WEB01 falló antes de copiar. 390e034 corrigió la resolución privada y pasó QA local. [Mantenimiento](../qa/MANTENIMIENTO_QA.md) · [Configuración](../qa/CONFIGURACION_PUBLICACION_QA.md) | Confirmar DocumentRoot, configuración privada y esquema de WEB01. Verificar el resultado del publicador y la reapertura. |
+| Reorganización documental | b8b059e movió 16 documentos y separó Continuidad. La comprobación local conservó 185 archivos en el inventario de aplicación y excluyó documentación. | Utilizar los enlaces reorganizados para la revisión del propietario. |
+
+La siguiente fase verificable del [anexo del Plan Maestro](PLAN_MAESTRO_v0.3_MANTENIMIENTO.md) es la aceptación de publicación y continuidad en WEB01. El propietario confirma el destino y la base, comprueba el SHA desplegado y valida Login, Mi perfil, Alertas, Servicios y Reportes. El Plan Maestro original y los estándares Premium 2027 quedan pendientes de cotejo porque no figuran en el repositorio.
+
 [Volver al procedimiento de publicación](../operacion/PUBLICACION_CONTINUIDAD.md)
 
 El directorio privado .maintenance- seguido del hash del nombre del archivo de configuración contiene state.json, bloqueos y respaldos. El reemplazo de estado es atómico. La respuesta pública solo expone etapa, tiempo restante y mensaje. La estimación usa la duración de la misma etapa en el último despliegue satisfactorio menos el tiempo transcurrido. Sin muestra positiva o al vencerla aparece movimiento indeterminado. El contador de etapas corresponde a pasos terminados. La sonda comprueba la ventana de publicación, no la salud general de la base. El 503 genérico del runtime conserva su significado propio.
