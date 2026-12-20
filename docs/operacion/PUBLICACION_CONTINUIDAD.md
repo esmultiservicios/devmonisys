@@ -3,35 +3,52 @@
 ## Antes de publicar
 
 1. En cPanel → Domains verificar que el Document Root de monisys.app sea **/home/esmultiservicios/public_html/monisys.app**. Esta ruta sigue pendiente de confirmación. Si difiere, corregir el argumento de .cpanel.yml y los comandos de esta guía antes del commit. Confirmar en Git Version Control que MONISYS - Staging usa /home/esmultiservicios/repositories/devmonisys, main y el origen correcto. Registrar Last Deployed SHA y fecha.
-2. PHP web y CLI 8.2 o superior deben compartir usuario y sistema de archivos local con flock. La ubicación convencional del JSON funciona incluso cuando cPanel y los cron arrancan con el entorno limpio. Revisar que cualquier MONISYS_CONFIG_FILE anterior concuerde con la ruta de todos los procesos. La carpeta privada debe admitir escritura del propietario y estar fuera de cualquier Document Root. Comprobar mysqli, curl, tokenizer, shell_exec para git ls-files, Git en PATH, HTTPS de retorno al propio dominio, certificados, espacio privado para respaldos y actualización de OPcache al reemplazar archivos. Excluir de caché el PHP y los 503.
+2. PHP web y CLI 8.2 o superior deben compartir usuario y sistema de archivos local con flock. La ubicación convencional de .env funciona también con el entorno limpio de cPanel y cron. Revisar los overrides anteriores. Comprobar mysqli, curl, tokenizer, shell_exec para git ls-files, Git en PATH, HTTPS de retorno al propio dominio, certificados, espacio privado para respaldos y actualización de OPcache al reemplazar archivos. Excluir de caché el PHP y los 503.
 3. Revisar que .htaccess permita las reglas de acceso del proyecto. La receta conserva las directivas adicionales del servidor si ya contienen el bloque completo del proyecto. Ante una divergencia combinar las reglas en el servidor antes de reintentar. Excluir enlaces simbólicos del árbol de archivos administrados. Confirmar que los directorios internal, ping y phpmailer están protegidos por Apache.
 4. Mantener un respaldo restaurable de la versión pública completa, configuración externa y base antes del primer despliegue. Confirmar prerrequisitos 001 o esquema equivalente, 002–004 de acceso, 005 de Servicios y 006 de Alertas. Verificar las claves foráneas y el índice unico de incidentes. Confirmar cero reglas activas en el esquema habitual. Esta entrega no agrega SQL. El script comprueba columnas con SELECT LIMIT 0. Para cambios de esquema, seguir la ventana especial siguiente.
 5. **Primera instalación sobre una versión sin este mecanismo**. Programar un corte controlado desde el alojamiento, drenar tráfico y cron que escriban y dejar pasar las comprobaciones HTTP del servidor. La versión anterior carece de los bloqueos y de la pantalla. Mantener esa protección si falla el primer copiado. En las publicaciones siguientes el control ya instalado gestiona la ventana.
 
 ## Aprovisionamiento inicial del propietario en WEB01
 
-Después de **Update from Remote** del ajuste y antes del primer **Deploy HEAD Commit**, verificar en File Manager que la carpeta ya creada corresponde a `/home/esmultiservicios/credentials/monisys`. Restringir la carpeta a 0700 y los JSON a 0600 bajo el usuario de la cuenta. Confirmar que PHP web, PHP CLI y cron pueden leer esa ubicación, incluido cualquier límite open_basedir. Evitar enlaces simbólicos. El JSON de producción y la BD de WEB01 quedan pendientes de confirmación.
+La tarea reportada terminó con código 1 antes de copiar archivos. La variable MONISYS_CONFIG_FILE estaba ausente y faltaba el archivo convencional de esa revisión, `/home/esmultiservicios/credentials/monisys/config.json`. El registro del ejecutor indica fin de tarea y cola vacía aunque la interfaz continuara mostrando queued.
 
-Si existe `config.json`, conservar su contenido y sus claves y pasar directamente a **check**. Si falta, preparar una sola vez **config.pending.json** en esa carpeta privada con la estructura de [la plantilla](../../internal/config.example.json). Se puede copiar la plantilla desde el clon con File Manager y completar la copia privada con su editor. Guardar JSON UTF-8 sin BOM. Mantener el clon limpio y los valores privados fuera de Git, del sitio y de los comandos.
-
-- Confirmar en cPanel el esquema seleccionado y su usuario autorizado. Completar panel.database con host, port entero, name, username y password reales. Validar primero la base y las migraciones 001–006 indicadas arriba. El publicador consulta tablas y columnas con SELECT LIMIT 0. El propietario comprueba índices, relaciones y permisos de escritura según el rol. El aprovisionamiento carece de DDL.
-- Conservar panel.totp_key de la instalación existente. Si hay cuentas TOTP y se desconoce la clave, recuperar la original del respaldo. Solo para una instalación nueva generar 32 bytes aleatorios codificados en Base64 mediante el gestor de secretos del propietario. Configurar panel.recovery.base_url con https://monisys.app y el correo que se habilite.
-- Si se habilita monitor, poner en monitor.database el mismo host, puerto y esquema con la cuenta del sondeo. Completar solo destinos autorizados y transportes habilitados. Si aún está inactivo, dejar vacíos los campos de monitor de la plantilla. Los controles de publicación comprueban conexión del monitor configurado. El correo y los sondeos externos se verifican por separado.
-
-En **cPanel → Terminal**, desde la cuenta del propietario, ejecutar el siguiente bloque una vez si falta config.json. Sustituir el destino únicamente si Domains confirma otra ruta y la receta ya se corrigió.
+Después de **Update from Remote** y antes de **Deploy HEAD Commit**, confirmar en Domains el DocumentRoot y en File Manager el propietario de la carpeta privada y el sitio. Confirmar que PHP web, PHP CLI y cron puedan leerla, incluido cualquier límite open_basedir. Usar un directorio 0700 y archivos 0600 fuera del DocumentRoot bajo la cuenta cPanel. Desde esa cuenta, verificar el binario que usará la tarea. La receta conserva `php` en PATH. Si Terminal y la tarea tienen entornos distintos, verificar el binario de la tarea con el administrador de WEB01.
 
 ```sh
 cd /home/esmultiservicios/repositories/devmonisys
-php internal/db/publish.php provision /home/esmultiservicios/public_html/monisys.app https://monisys.app
+command -v php
+php -v
+php -m
+install -d -m 0700 /home/esmultiservicios/credentials/monisys
 ```
 
-El comando valida la copia pendiente y crea config.json de forma exclusiva con permisos privados. Una segunda ejecución protege el archivo instalado. Tras el éxito retira la copia pendiente. Si se interrumpe la escritura, revisar ambos archivos en privado antes de reintentar. Para comprobar una instalación existente o recién aprovisionada, ejecutar desde el mismo clon esta consulta de solo lectura.
+Si ya existe `.env`, pasar a **check**. Si falta, copiar la plantilla ficticia a `.env.pending` y completar esa copia privada en File Manager. Confirmar el esquema y la cuenta autorizada, respaldar la base y verificar las migraciones 001–006 o su esquema equivalente. El publicador consulta columnas con SELECT LIMIT 0. El propietario verifica también restricciones, índices y permisos de escritura. [Contrato de variables](CONFIGURACION_Y_ACCESO.md)
 
 ```sh
+umask 077
+cp -n internal/monisys.env.example /home/esmultiservicios/credentials/monisys/.env.pending
+chmod 0600 /home/esmultiservicios/credentials/monisys/.env.pending
+```
+
+Si hay un JSON en uso, respaldarlo y transcribir la configuración al formato nuevo conservando base, destinos, cuentas y **la misma clave TOTP**. Si se desconoce la clave de una instalación con TOTP activo, recuperarla del respaldo. Solo en una instalación nueva generar una clave de 32 bytes en Base64 con el gestor de secretos. Confirmar la lectura del archivo con todas las cuentas de servicio habilitadas.
+
+Con `.env` y `config.json` en la misma carpeta se comparte el directorio de mantenimiento anterior. La versión anterior sigue usando su configuración durante drain. Mantener el JSON hasta verificar el cambio. Si hay un override explícito anterior, alinearlo en web, CLI y cron después de la validación. Si el JSON usaba un nombre o carpeta distintos, coordinar el cambio con los escritores detenidos y respaldar y trasladar el directorio de estado fuera de una ventana activa. Ver [Continuidad](../planificacion/CONTINUIDAD.md).
+
+Ejecutar **provision** solo cuando falta `.env`, tras completar `.env.pending`. El comando valida la base y crea el archivo de forma exclusiva con permisos privados. Un segundo intento protege la configuración instalada. Tras el éxito retira la copia pendiente. Si se interrumpe la escritura, revisar ambos archivos en privado. Ejecutar **check** en toda instalación nueva o modificada.
+
+```sh
+php internal/db/publish.php provision /home/esmultiservicios/public_html/monisys.app https://monisys.app
 php internal/db/publish.php check /home/esmultiservicios/public_html/monisys.app https://monisys.app
 ```
 
-Esperar **Esquema verificado** y salida 0. El aviso de variable ausente identifica el uso de la ruta convencional. Si aparece un error de conexión, revisar el servidor, la base y permisos con el administrador. Si se indica una tabla, revisar su estructura y permiso SELECT. Los fallos previos a drain conservan el estado de mantenimiento anterior y los archivos públicos. Cuando la instalación esté verificada, las publicaciones normales se ejecutan desde **Deploy HEAD Commit** sin editar archivos ni definir variables en una terminal.
+Si una terminal tiene un override anterior, usar la ruta institucional explícitamente para el aprovisionamiento inicial y check. La asignación rige solo para ese comando.
+
+```sh
+MONISYS_CONFIG_FILE=/home/esmultiservicios/credentials/monisys/.env php internal/db/publish.php provision /home/esmultiservicios/public_html/monisys.app https://monisys.app
+MONISYS_CONFIG_FILE=/home/esmultiservicios/credentials/monisys/.env php internal/db/publish.php check /home/esmultiservicios/public_html/monisys.app https://monisys.app
+```
+
+Esperar **Esquema verificado** y salida 0. El aviso de variable ausente identifica el uso de la ruta convencional. Un aviso de JSON transitorio indica que el cambio a .env aún no se ha completado. Si falla conexión, revisar servidor, base y permisos. Si se indica una tabla, revisar su estructura y permiso SELECT. Los fallos previos a drain conservan el estado y los archivos públicos. Con la ruta institucional operativa, publicar desde **Deploy HEAD Commit**.
 
 ## Secuencia del propietario
 

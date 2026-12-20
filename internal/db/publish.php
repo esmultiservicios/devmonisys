@@ -138,15 +138,16 @@ try {
     echo monisys_config_override() !== null
         ? "MONISYS_CONFIG_FILE definida. Se valida la ruta explícita.\n"
         : "MONISYS_CONFIG_FILE ausente. Se valida la ruta privada convencional.\n";
-    $file = monisys_config_path($root);
-    $dir = maintenance_dir();
+    $file = monisys_config_path($root, $command === 'provision');
+    $dir = maintenance_dir($file);
     ensure($dir && is_writable(dirname($dir)) && !is_link($dir)
         && (!is_dir($dir) || is_writable($dir)),'Directorio de mantenimiento inválido o sin escritura');
     ensure(PHP_VERSION_ID>=80200 && extension_loaded('mysqli') && extension_loaded('curl')
         && function_exists('shell_exec') && function_exists('token_get_all'),'PHP');
     if ($command==='provision') {
+        ensure(basename($file)==='.env','Aprovisionar en .env. Usar check para validar un JSON transitorio.');
         ensure(!file_exists($file),'Ya existe configuración privada. Se conserva.');
-        $pending = dirname($file).'/config.pending.json';
+        $pending = dirname($file).'/.env.pending';
         validate_database(monisys_read_config($pending,$contents));
         // Exclusive creation also works on hosts that disallow hard links.
         $output = @fopen($file,'xb');
@@ -161,6 +162,9 @@ try {
             'Configuración instalada. Revisar la copia pendiente del directorio privado');
         echo "Aprovisionamiento verificado.\n";
         exit;
+    }
+    if (strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'json') {
+        echo "Configuración JSON transitoria. Preparar el .env institucional antes de retirar el JSON.\n";
     }
     $config = monisys_read_config($file);
     if ($command!=='hold') {
@@ -231,6 +235,11 @@ try {
         if (is_file("$root/$file")) install_file("$root/$file","$backup/$file",false);
     }
     save_stage('copy');
+    // Install the lock namespace bridge before changing how the configuration path resolves.
+    if (($position = array_search('internal/maintenance.php',$changes,true)) !== false) {
+        unset($changes[$position]);
+        array_unshift($changes,'internal/maintenance.php');
+    }
     foreach ($changes as $file) install_file($file,"$root/$file",true);
     save_stage('verify');
     validate_site($root,$url,$files);
@@ -242,5 +251,10 @@ try {
     $active = false;
 } catch (Throwable $error) {
     fwrite(STDERR,"Publicación detenida: ".($error instanceof RuntimeException && !$error instanceof mysqli_sql_exception ? $error->getMessage() : 'validación').PHP_EOL);
+    if ($error instanceof MonisysConfigError && !$active) {
+        $location = monisys_config_override() !== null ? 'la ruta privada de MONISYS_CONFIG_FILE' : monisys_config_default();
+        $action = $command === 'provision' ? 'Validar .env.pending en el directorio privado' : 'Ejecutar check tras preparar .env';
+        fwrite(STDERR,"Revisar $location. $action según docs/operacion/PUBLICACION_CONTINUIDAD.md.\n");
+    }
     exit(1);
 }

@@ -2,17 +2,33 @@
 
 13 de diciembre de 2026 · Continuación de [la línea base](../qa/FASE_00_LINEA_BASE.md)
 
-## Configuración externa
+## Configuración institucional 2027
 
-- Copiar [la plantilla sin secretos](../../internal/config.example.json) a una ubicación protegida fuera del repositorio y de todos los DocumentRoot. Por ejemplo, `C:/laragon/etc/monisys/qa.json` queda fuera de `C:/laragon/www`. Limitar mediante permisos del sistema quién puede leer ese archivo.
-- Publicación, web, sonda y workers comparten [el resolvedor privado](../../internal/configuration.php). Con el entorno limpio de WEB01 usan `/home/esmultiservicios/credentials/monisys/config.json`. En este Laragon usan `C:/laragon/credentials/monisys/config.json`, calculado desde la carpeta que contiene www. Confirmar directorio y propietario en WEB01 antes del [aprovisionamiento inicial](PUBLICACION_CONTINUIDAD.md).
-- Una ruta absoluta explícita en `MONISYS_CONFIG_FILE` tiene prioridad. Se conserva para entornos aislados, por ejemplo `FcgidInitialEnv MONISYS_CONFIG_FILE "C:/laragon/etc/monisys/qa.json"`. Si la ruta explícita falla, se detiene la lectura. Alinear cualquier excepción en web, CLI y cron. En WEB01 la instalación convencional funciona con la variable ausente en todos ellos.
+- Web, CLI, publicador y workers comparten el mismo resolvedor. En Laragon la ruta institucional es `C:/credentials/monisys/.env`. En WEB01 es `/home/esmultiservicios/credentials/monisys/.env`. La sonda solo usa la ubicación para leer el estado de mantenimiento. [Resolvedor](../../internal/configuration.php)
+- Una ruta absoluta explícita en `MONISYS_CONFIG_FILE` tiene prioridad. Alinear cualquier excepción en web, CLI y cron. Un override inválido o inaccesible detiene la operación. En WEB01 la ruta institucional funciona con entorno limpio.
+- Durante la transición se conserva la lectura de archivos `.json` explícitos. Si falta el `.env` institucional, también se admite el `config.json` convencional anterior en WEB01 o `C:/laragon/credentials/monisys/config.json`. Si existe un `.env` inválido o ilegible, se detiene la lectura. Retirar JSON y overrides anteriores tras verificar el cambio. [Procedimiento](PUBLICACION_CONTINUIDAD.md)
+- Guardar el archivo fuera de Git y de todos los DocumentRoot. En Unix usar directorio 0700 y archivos 0600 bajo la cuenta que ejecuta PHP y cPanel. En Windows limitar la ACL a la cuenta de servicio y al propietario.
 - Completar `panel.database` y `monitor.database` con sus cuentas asignadas. El inicio de sesión y las demás rutas que solo necesitan datos leen únicamente su sección de BD. Cada operación que necesita correo exige la configuración de transporte de su propio proceso.
 - La aplicación devuelve HTTP 503 con un mensaje genérico ante configuración ausente o inválida. Los procesos CLI terminan con código 1. El registro de errores identifica el componente sin publicar la ruta del archivo, los valores ni el mensaje del proveedor.
 
+### Contrato del archivo
+
+UTF-8 sin BOM, una asignación por línea y comentarios con `#` en líneas propias. Los valores planos son literales y se recortan los espacios exteriores. Usar cadenas JSON entre comillas dobles para espacios exteriores, comillas y barras invertidas. No hay expansión de variables o comandos. Se rechazan claves desconocidas o repetidas. [Plantilla ficticia](../../internal/monisys.env.example)
+
+| Variables | Uso |
+| --- | --- |
+| `PANEL_DB_HOST`, `PANEL_DB_PORT`, `PANEL_DB_NAME`, `PANEL_DB_USERNAME`, `PANEL_DB_PASSWORD` | Obligatorias para la base del panel. Puerto entero de 1 a 65535. |
+| `PANEL_TOTP_KEY` | Obligatoria en el preflight y para TOTP. Conservar la clave existente de 32 bytes en Base64. |
+| `PANEL_RECOVERY_BASE_URL` | Opcional. Origen HTTPS cuando se habilita el worker de recuperación. |
+| `MONITOR_DB_HOST`, `MONITOR_DB_PORT`, `MONITOR_DB_NAME`, `MONITOR_DB_USERNAME`, `MONITOR_DB_PASSWORD` | Al habilitar monitor, proporcionar la cuenta de sondeo del mismo esquema, host y puerto del panel. |
+| `MONITOR_TARGETS` | Lista JSON en una línea para sondeo. Conserva `company`, `device`, `host`, `type`, `ip` y, según el destino, `port`, `path` y `ca`. ID y puertos se expresan como enteros JSON. |
+| `PANEL_MAIL_METHOD`, `MONITOR_MAIL_METHOD` | Opcionales. Con `microsoft365_smtp` completar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION`, `SMTP_FROM_ADDRESS` y `SMTP_FROM_NAME` bajo el prefijo `PANEL_` o `MONITOR_`. |
+| `PANEL_MAIL_REGISTRATION_BCC` | Objeto JSON en una línea con direcciones y nombres. Usar `{}` para SMTP del panel cuando no haya copias ocultas. |
+| `PANEL_QA_SMTP_HOST`, `PANEL_QA_SMTP_PORT` | Solo con `PANEL_MAIL_METHOD=qa_smtp`, base ficticia `monisys_qa` en loopback y puerto aislado. |
+
 ### Métodos de correo
 
-Cada proceso elige explícitamente `panel.mail.method` o `monitor.mail.method`. La plantilla deja la selección vacía.
+Cada proceso elige explícitamente su método de correo. La plantilla institucional deja la selección comentada.
 
 - **`microsoft365_smtp`** conserva el método del código anterior. Panel y sondeo usaban PHPMailer con SMTP autenticado de Microsoft 365 y STARTTLS. Cargar los parámetros de la sección `microsoft365_smtp`. La plantilla propone TLS en el puerto 587 y reserva `registration_bcc` del panel para las copias ocultas de las altas. Usar un objeto vacío si el entorno no requiere esas copias.
 - **`microsoft_graph`** reserva la sección `microsoft_graph` para la integración futura. Seleccionarlo devuelve el error controlado incluso con SMTP completo. Quedan pendientes la autenticación, el envío y la validación del flujo en la fase de integración.

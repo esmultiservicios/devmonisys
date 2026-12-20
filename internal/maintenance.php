@@ -1,11 +1,13 @@
 <?php
 require_once __DIR__.'/configuration.php';
 
-function maintenance_dir(): ?string
+function maintenance_dir(?string $file = null): ?string
 {
     try {
-        $file = monisys_config_path();
-        return dirname($file).'/.maintenance-'.hash('sha256',basename($file));
+        $file ??= monisys_config_path();
+        // Share locks and history with the previous version during the config.json cutover.
+        $name = basename($file);
+        return dirname($file).'/.maintenance-'.hash('sha256', $name === '.env' ? 'config.json' : $name);
     } catch (MonisysConfigError) {
         return null;
     }
