@@ -1,12 +1,12 @@
 # MoniSys · Instalación, publicación y recuperación en WEB01
 
-**Bloqueado hasta aislar el dominio y acreditar la instalación.** Evidencia del propietario para `74efd417237191f26044623bbd59425dbe45fdc5` en AlmaLinux, cPanel/WHM, PHP CLI 8.2.37 NTS y MariaDB 10.11. El ejecutor usó la receta actual. Al faltar MONISYS_CONFIG_FILE buscó el .env convencional, que faltaba junto con .env.pending y config.json. Salió con 1 antes de copiar. El registro user_task_runner.log mostró fin y cola vacía pese a «queued». No tocar el ejecutor ni reenviar por el estado visual. Tampoco hay SHA activo acreditado. El diagnóstico anterior de JSON es histórico.
+**WEB01 pendiente de primera publicación.** Sobre `b170a55` el propietario confirmó addon_domain, DocumentRoot independiente, PHP web y CLI 8.5.14, marcador HTTPS y rechazo 404 desde el sitio corporativo. Existe `.env.pending` con modo 0600 y TOTP generado. La base tiene `rols` canónica con los cuatro roles. Quedan por confirmar el carácter exclusivo de la cuenta de BD y sus privilegios efectivos. El primer intento de plan rechazó los archivos de cPanel. Tras respaldarlos y retirarlos, el segundo se detuvo porque el `.htaccess` local carecía de las reglas de MoniSys. Aún no hay SHA publicado acreditado.
 
 Solo el propietario opera WEB01 tras autorizar la ventana. Detenerse ante cualquier diferencia, error o paso sin respaldo. Conservar resultados saneados con UTC, código y SHA. No compartir archivos de cuenta, volcados, salidas de configuración o secretos. [QA local](../qa/CONFIGURACION_PUBLICACION_QA.md) · [Configuración](CONFIGURACION_Y_ACCESO.md) · [Recuperación](../planificacion/CONTINUIDAD.md)
 
 ## 1. Aislar el dominio antes de escribir en el sitio
 
-**Lectura, esmultiservicios, Terminal cPanel**. Guardar el inventario privado. Hoy monisys.app figura como parked_domain de esmultiservicios.com, ambos sobre /home/esmultiservicios/public_html. Mantener intactos el dominio principal, su raíz y el resto de la cuenta.
+**Lectura, esmultiservicios, Terminal cPanel**. Guardar el inventario privado. El propietario ya completó la separación. Para esta instalación solo verificar lo ya configurado. Los pasos de cambio de infraestructura de este apartado quedan reservados para una recuperación o una instalación donde siga existiendo el alias. Mantener intactos el dominio principal, su raíz y el resto de la cuenta.
 
 ```bash
 id -un
@@ -67,9 +67,9 @@ ls -la "$site"
 df -h "$site" "$private"
 ```
 
-Comprobar main limpio, origen correcto, SHA idéntico al aprobado, Last Deployed SHA y fecha anteriores. En WEB01 MultiPHP Manager figura con ea-php85 y el binario de la cuenta reportó PHP 8.5.14. El php del PATH de Staging reportó 8.2.37 sin fileinfo y el preflight lo rechazó. Usar el binario explícito en Terminal y en la receta. En una terminal nueva repetir las variables del bloque anterior. Verificar mysqli con mysqlnd, cURL, OpenSSL AES-256-GCM, mbstring, ctype, session, gd y fileinfo. En CLI exigir además tokenizer, shell_exec, Git y UAPI. En WHM confirmar el usuario efectivo de PHP-FPM, ACL, sesión persistente, OPcache que reconozca reemplazos y open_basedir que permita sitio, sesiones y carpeta privada. Verificar PHP web independientemente. El CLI no acredita el pool. Comprobar cuota e inodos para temporales y copias, flock local, mod_rewrite, AllowOverride, salida HTTPS con CA válida, exclusión de caché de PHP, sonda, marcador y 503. Preservar directivas del hosting en .htaccess combinándolas con el bloque completo del proyecto si ya existe. El destino inicial admite .well-known, cgi-bin, .htaccess y el marcador. Revisar los contenidos y permisos antes de continuar.
+Comprobar main limpio, origen correcto, SHA idéntico al aprobado, Last Deployed SHA y fecha anteriores. En WEB01 MultiPHP Manager figura con ea-php85 y el binario de la cuenta reportó PHP 8.5.14. El php del PATH de Staging reportó 8.2.37 sin fileinfo y el preflight lo rechazó. Usar el binario explícito en Terminal y en la receta. En una terminal nueva repetir las variables del bloque anterior. Verificar mysqli con mysqlnd, cURL, OpenSSL AES-256-GCM, mbstring, ctype, session, gd y fileinfo. En CLI exigir además tokenizer, shell_exec, Git y UAPI. En WHM confirmar el usuario efectivo de PHP-FPM, ACL, sesión persistente, OPcache que reconozca reemplazos y open_basedir que permita sitio, sesiones y carpeta privada. Verificar PHP web independientemente. El CLI no acredita el pool. Comprobar cuota e inodos para temporales y copias, flock local, mod_rewrite, AllowOverride, salida HTTPS con CA válida, exclusión de caché de PHP, sonda, marcador y 503. El publicador combina las reglas de MoniSys con los bloques verificados de cPanel y valida el hash de los bytes combinados. Admite php.ini y .user.ini de configuración PHP reconocida, .well-known con tokens ACME o de validación de certificados, cgi-bin vacío y el marcador. Los enlaces, las reglas que no reconoce y los archivos ajenos impiden continuar. Una directiva local no reconocida requiere revisar su función con el administrador antes de ampliar el contrato. HTTPS configurado en el vhost se conserva. Se admite también la regla local literal hacia monisys.app condicionada a HTTPS desactivado. Mantener libres de caché la portada y la sonda.
 
-**Alta única autorizada de marcador público**, solo tras confirmar el vhost y destino vacío de aplicación. Identifica los bytes servidos, no concede acceso. Conservarlo en las actualizaciones. Ante un fichero previo inspeccionarlo sin regenerarlo.
+**Alta única autorizada de marcador público** si falta. En WEB01 ya se confirmó y debe conservarse. Crear solo tras verificar el vhost y destino vacío de aplicación. Identifica los bytes servidos, no concede acceso. Conservarlo en las actualizaciones. Ante un fichero previo inspeccionarlo sin regenerarlo.
 
 ```bash
 "$monisys_php" -r '$d=$argv[1]; if(realpath($d)!=="/home/esmultiservicios/public_html/monisys.app" || is_link($d))exit(1); $f=$d."/monisys-origin.txt"; $h=fopen($f,"xb"); if(!$h || fwrite($h,bin2hex(random_bytes(32)))!==64 || !chmod($f,0644))exit(1);' "$site"
@@ -78,6 +78,52 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://esmultiservicios.com/monisys.a
 ```
 
 Exigir 200 y coincidencia exacta en el dominio, 403 o 404 en la ruta del padre. Comprobar también www, alias y puertos 80/443 hasta el destino final. El publicador exige la ruta física, origen, dominio adicional, DocumentRoot UAPI, marcador HTTPS y rechazo en el padre. Si falta UAPI o diverge su salida, detener y revisar con WHM. No sustituir el control por redirecciones.
+
+## Recuperar la configuración respaldada de WEB01
+
+**cPanel**. En MultiPHP Manager confirmar ea-php85 y en MultiPHP INI Editor abrir solo monisys.app. Mantener el corte inicial. La restauración requiere autorización y una copia privada verificable. Si el editor ya regeneró opciones actuales, conservarlas y conciliar en el editor los valores imprescindibles que falten. El publicador conserva los archivos de cPanel y recrea únicamente su bloque de aplicación si cPanel lo retira. Evitar cambios en MultiPHP mientras haya una publicación en curso.
+
+**Terminal como esmultiservicios, lectura**. En la misma sesión con `site` y `private` del apartado 2, revisar en privado el origen y el destino. Comparar valores con el editor y con PHP 8.5 antes de decidir. No enviar archivos ni salidas que puedan incluir configuración privada.
+
+```bash
+saved="$private/destino-inicial.KGDK2VoQ"
+test -d "$saved" && test ! -L "$saved" || exit 1
+for name in php.ini .user.ini index.html; do
+  if [ -f "$saved/$name" ] && [ ! -L "$saved/$name" ]; then
+    stat -c '%U:%G %a %n' -- "$saved/$name"
+    sha256sum -- "$saved/$name"
+  fi
+  if [ -e "$site/$name" ] || [ -L "$site/$name" ]; then
+    stat -c '%U:%G %a %n' -- "$site/$name"
+  fi
+done
+```
+
+**Terminal, restauración autorizada**. Ejecutar después de revisar los dos archivos y elegir expresamente los que hagan falta. Si uno ya existe, comparar y usar el editor para conciliar. Este bloque crea con exclusividad y conserva los valores actuales. Retirar de la lista el archivo que no requiera restauración. La copia inicial queda en el respaldo.
+
+```bash
+umask 077
+for name in php.ini .user.ini; do
+  test -f "$saved/$name" && test ! -L "$saved/$name" || exit 1
+  if [ ! -e "$site/$name" ] && [ ! -L "$site/$name" ]; then
+    (set -o noclobber; cat -- "$saved/$name" > "$site/$name") || exit 1
+    cmp -- "$saved/$name" "$site/$name" || exit 1
+  fi
+done
+```
+
+Si una copia falla, detenerse y revisar el archivo recién creado antes de continuar. Verificar en cPanel que PHP web pueda leer la configuración, que sus valores sean los aprobados y que no incluya contraseñas ni rutas de secretos. Mantener `index.html` únicamente en el respaldo ya existente. En WEB01 no hace falta restaurar la página, combinar `.htaccess` ni volver a preparar `.env.pending`.
+
+**Primer destino que aún tenga index.html**. El nombre y el HTML por sí solos no acreditan el origen. El propietario identifica en privado la página de construcción, contrasta su contenido con el respaldo o evidencia del proveedor y autoriza esos bytes concretos. Mientras el sitio esté cerrado, ejecutar una sola vez como esmultiservicios, con el respaldo ya comprobado.
+
+```bash
+test -f "$site/index.html" && test ! -L "$site/index.html" || exit 1
+umask 077
+page_sha=$(sha256sum -- "$site/index.html") || exit 1
+(set -o noclobber; printf '%s\n' "${page_sha%% *}" > "$private/index-html.sha256") || exit 1
+```
+
+Sin la huella privada o ante un cambio de contenido, el preflight se detiene. El despliegue respaldará la página y la retirará solo después de copiar la aplicación. Los comandos de lectura y aprovisionamiento nunca la mueven. Tras verificar la primera publicación, archivar la autorización junto con el respaldo. Una página reaparecida en una instalación publicada exige revisar su origen.
 
 ## 3. Inspección, respaldo y cuenta de BD
 
@@ -114,7 +160,7 @@ test -s "$backup/base.sql" && (cd "$backup" && sha256sum base.sql > base.sha256 
 
 ## 4. Preparar el archivo privado y consolidar SQL
 
-La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. No recrearla. Archivos de la cuenta 0600. El orden se debe a que plan y migrate pueden leer .env.pending antes de instalar .env, mientras que provision exige un esquema completo y privilegios habituales. [Contrato y transición JSON](CONFIGURACION_Y_ACCESO.md)
+La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. En WEB01 conservar .env.pending y su TOTP. Si la cuenta de BD indicada es esmultiservicios_root, confirmar primero que es exclusiva de MoniSys y que sus permisos corresponden a la tabla anterior. Si es compartida o tiene concesiones incompatibles, asignar una cuenta exclusiva y actualizar solo los datos de conexión en la copia privada. Archivos de la cuenta 0600. El orden se debe a que plan y migrate pueden leer .env.pending antes de instalar .env, mientras que provision exige un esquema completo y privilegios habituales. [Contrato y transición JSON](CONFIGURACION_Y_ACCESO.md)
 
 **Escritura privada única para el caso confirmado de WEB01**, tras comprobar ausencia de instalación previa y de segundos factores que haya que recuperar. Genera la clave solo dentro de la copia, sin imprimirla. Si hay .env, usarlo y omitir provision. Si existe .env.pending, completar esa copia. Si había otro archivo, respaldarlo y conservar exactamente la clave TOTP y las cuentas en la transición.
 
@@ -192,7 +238,7 @@ En **cPanel → Cron Jobs**, editar únicamente el campo Command de las tareas d
 
 Aplicar el mismo prefijo a las tareas habilitadas de hosts, Alertas y recuperación. Mantenerlas suspendidas hasta autorizar la reapertura de la primera instalación. En Laragon usar el ejecutable local de PHP. El preflight conserva su mínimo de PHP 8.2 y comprueba las extensiones disponibles.
 
-**Solo el propietario** pulsa Deploy HEAD Commit tras todos los controles. La receta de .cpanel.yml ejecuta el publicador del clon. Durante deploy quedan excluidos el DDL, el aprovisionamiento y los volcados. Guarda candidate y conserva published hasta verificar los archivos, esquema y HTTP. Comprueba drain por el dominio ya instalado, espera bloqueos web y workers, respalda los ficheros reemplazados en backup-UTC-identificador y copia por renombrado. Verifica SHA-256, sonda, portada, panel y JS durante mantenimiento. El respaldo incremental no incluye ficheros nuevos o eliminados. Conservar copia integral anterior.
+**Solo el propietario** pulsa Deploy HEAD Commit tras todos los controles. La receta de .cpanel.yml ejecuta el publicador del clon. Durante deploy quedan excluidos el DDL, el aprovisionamiento y los volcados. Guarda candidate y conserva published hasta verificar los archivos, esquema y HTTP. Comprueba drain por el dominio ya instalado, espera bloqueos web y workers, respalda los ficheros reemplazados en backup-UTC-identificador y copia por renombrado. Verifica SHA-256, sonda, portada, panel y JS durante mantenimiento. El respaldo incremental conserva los ficheros reemplazados y el index.html autorizado que vaya a retirarse. Conservar copia integral anterior. El control verifica la portada raíz durante mantenimiento, Retry-After y el rechazo HTTP de los archivos internos y de configuración PHP. La selección de portada da prioridad exclusiva a index.php.
 
 Exigir salida 0, drain → backup → copy → verify → ready y SHA verificado igual al commit, HEAD y Last Deployed SHA. Si aparece queued, consultar log de tarea y su código final con WHM, no relanzar hasta conciliar. Comprobar como esmultiservicios en lectura.
 

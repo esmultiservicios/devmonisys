@@ -1,5 +1,21 @@
 # MoniSys · Configuración privada del publicador
 
+## Compatibilidad con los archivos de cPanel · base b170a55
+
+El propietario confirmó addon_domain, marcador HTTPS y 404 vía el sitio corporativo. `plan` se detuvo primero por el inventario privado de hosting y después por la exigencia de un bloque MoniSys preexistente en .htaccess. En ZYNKO se revisó en lectura `bin/cpanel-release.php`, que conserva bloques cPanel al generar el archivo público, y `bin/cpanel-deploy.php`, que mantiene .user.ini fuera de la carga gestionada. MoniSys aplica esos principios en su publicador, con validación de contenido, un bloque delimitado y el mecanismo de respaldo que ya existía.
+
+En Laragon se usó Apache 2.4.54, PHP 8.5.13 FastCGI, un puerto de loopback, rutas desechables y configuración ficticia. La prueba ejecutó el publicador de trabajo desde un clon temporal, con la revisión base fijada solo en la copia de ensayo para evitar crear un commit. El contenido y la verificación HTTP de la aplicación fueron reales. MySQL 8.0.30 se probó en una instancia desechable y el preflight se detuvo por la representación de `rols`. Para este ensayo específico se aisló la llamada a la comprobación de BD. Para SQL y permisos sigue vigente el ensayo previo con MariaDB 10.11.14 descrito más abajo. No se ejercitaron UAPI ni HTTPS reales de WEB01 en la simulación.
+
+| Caso | Evidencia local |
+| --- | --- |
+| A · cPanel completo | El destino tenía .htaccess con el handler y ajustes sintéticos, php.ini, .user.ini, index.html, .well-known, cgi-bin y marcador. Código 1 sin autorización de la página. Tras aprobar su huella y repetir, copia de 185 archivos, estado ready, SHA base registrado y archivos PHP de hosting intactos. El respaldo conservó, byte por byte, index.html y .htaccess anterior. |
+| B · WEB01 representado | Sin index.html, php.ini ni .user.ini. Preflight y despliegue 0. El publicador no creó los archivos retirados. También pasó la actualización desde el bloque institucional anterior sin marcadores. |
+| C–F · repetición y regeneración | Segunda publicación 0 con cero cambios. Mantiene CRLF en el fixture y un único bloque MoniSys. Tras regenerar el .htaccess de cPanel con un valor nuevo, se reintegró el bloque y se preservaron los nuevos bytes de hosting. |
+| G · rechazos | Código 1 ante marcador o ruta incorrectos, archivos ajenos, cambios dentro del bloque, reescritura ajena, ajuste PHP desconocido, token de certificado peligroso, una unión de directorio de Windows y página que reaparece tras una publicación. La creación de un enlace simbólico de archivo no estuvo disponible en Windows. |
+| H–I · continuidad | Se inyectó HTTP 500 al JavaScript de disponibilidad. El deploy salió 1, dejó recovery y conservó el último SHA. La raíz respondió 503 con Retry-After 10 y mostró mantenimiento. El respaldo del .htaccess regenerado coincidió con el original. Retirado el fallo, deploy 0, ready y portada 200. Apache denegó php.ini, .user.ini y el runtime interno, y sirvió el token ACME sintético. |
+
+El corte externo sigue siendo necesario en la primera instalación. Queda por verificar la variante exacta de los archivos de hosting, la cuenta de BD y el funcionamiento real de cPanel tras la revisión del propietario. [Procedimiento y recuperación](../operacion/PUBLICACION_CONTINUIDAD.md)
+
 ## Instalación integral y publicación segura · 20 de diciembre de 2026
 
 Base local y del último intento reportado `74efd417237191f26044623bbd59425dbe45fdc5`. Falló antes de copiar por ausencia de .env. El alias corporativo y el esquema limitado a rols también impiden aceptar WEB01. Ninguna conexión a WEB01 ni a BD habituales. [Diagnóstico y procedimiento del propietario](../operacion/PUBLICACION_CONTINUIDAD.md)

@@ -1,10 +1,14 @@
 Options -Indexes -MultiViews
 
+DirectoryIndex disabled
+DirectoryIndex index.php
+
 RewriteEngine On
+RewriteRule "^\.well-known/(?:acme-challenge/[A-Za-z0-9_-]+|pki-validation/[A-Za-z0-9_-]+\.txt)$" - [END]
 RewriteRule "(^|/)\." - [F]
 RewriteRule "^(?:internal|phpmailer|ping)(?:/|$)" - [F,NC]
 RewriteRule "^(?:backend/(?:Database|configGenerales|sendEmail)|frontend/(?:css|footer|header|script))(?:\.php)?(?:/|$)" - [F,NC]
 
-<FilesMatch "(?i)\.md$">
+<FilesMatch "(?i)(?:\.md$|^php\.ini$)">
     Require all denied
 </FilesMatch>

@@ -4,6 +4,7 @@ if (PHP_SAPI !== 'cli') exit(1);
 require_once dirname(__DIR__).'/maintenance.php';
 require_once dirname(__DIR__).'/totp.php';
 require_once __DIR__.'/migration_plan.php';
+require_once __DIR__.'/cpanel_destination.php';
 umask(0077);
 ini_set('display_errors','0');
 if (function_exists('mysqli_report')) mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
@@ -41,7 +42,7 @@ function lease(string $name, bool $wait = true)
     return $handle;
 }
 
-function install_file(string $source,string $target,bool $public): void
+function install_file(string $source,string $target,bool $public, ?string $contents = null): void
 {
     $parent = dirname($target);
     if (!is_dir($parent)) {
@@ -51,7 +52,8 @@ function install_file(string $source,string $target,bool $public): void
     }
     $tmp = tempnam($parent,'.release-');
     try {
-        ensure($tmp && copy($source,$tmp) && chmod($tmp,$public ? 0644 : 0600)
+        ensure($tmp && ($contents === null ? copy($source,$tmp) : file_put_contents($tmp,$contents) === strlen($contents))
+            && chmod($tmp,$public ? 0644 : 0600)
             && rename($tmp,$target),'Instalación');
     } finally {
         if ($tmp && is_file($tmp)) unlink($tmp);
@@ -210,16 +212,24 @@ function validate_database(array $config, bool $planning=false, ?string $approva
 function validate_site(string $root,string $url,array $files): void
 {
     foreach ($files as $file=>$hash) ensure(hash_file('sha256',"$root/$file")===$hash,"Copia $file");
+    ensure(hosting_file("$root/index.html",1048576)===null,'index.html reapareció durante la publicación');
     validate_database(monisys_read_config(monisys_config_path($root)));
-    foreach (['availability.php'=>503,'index.php'=>503,'backend/panel.php?module=servicios'=>503,
-        'asset/js/availability.js'=>200] as $path=>$expected) {
+    foreach (['availability.php'=>503,''=>503,'index.php'=>503,'backend/panel.php?module=servicios'=>503,
+        'asset/js/availability.js'=>200,'php.ini'=>403,'.user.ini'=>403,'internal/runtime.php'=>403] as $path=>$expected) {
         $request = curl_init("$url/$path");
         curl_setopt_array($request,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>8]);
+        $retry = false;
+        curl_setopt($request,CURLOPT_HEADERFUNCTION,static function ($handle,string $line) use (&$retry): int {
+            if (strncasecmp($line,'Retry-After:',12)===0) $retry = trim(substr($line,12))==='10';
+            return strlen($line);
+        });
         $body = curl_exec($request);
-        ensure($body && curl_getinfo($request,CURLINFO_RESPONSE_CODE)===$expected,"HTTP $path");
-        if ($path==='index.php') ensure(str_contains($body,'id="maintenance"'),'Pantalla');
-        elseif ($expected===503) ensure((json_decode($body,true)['stage'] ?? '')==='verify','Estado web');
-        else ensure(hash('sha256',$body)===$files[$path],'Recurso');
+        ensure($body!==false && curl_getinfo($request,CURLINFO_RESPONSE_CODE)===$expected,'HTTP /'.$path);
+        if ($expected===503) {
+            ensure($retry,'Retry-After /'.$path);
+            if ($path==='' || $path==='index.php') ensure(str_contains($body,'id="maintenance"'),'Pantalla');
+            else ensure((json_decode($body,true)['stage'] ?? '')==='verify','Estado web');
+        } elseif ($expected===200) ensure(hash('sha256',$body)===$files[$path],'Recurso');
     }
 }
 
@@ -296,10 +306,8 @@ try {
         ensure(!isset($state[$field]) || preg_match('/^[0-9a-f]{40}$/D',$state[$field]),'Revisar SHA privado');
     }
     echo 'Estado '.$state['stage'].' · último SHA verificado '.($state['published'] ?? 'sin registro').PHP_EOL;
-    if (!$installed && !isset($state['candidate'])) {
-        ensure(!array_diff(scandir($root),['.','..','.well-known','cgi-bin','.htaccess','monisys-origin.txt']),
-            'Primera instalación requiere un destino exclusivo sin contenido ajeno');
-    }
+    [$localRules,$combinedRules,$initialPage] = hosting_destination($root,$privateFile,$files,$state);
+    $files['.htaccess'] = hash('sha256',$combinedRules);
     ensure($command!=='hold' || $state['stage']==='ready','Ventana activa');
     ensure($installed || $command!=='hold','Instalar primero el control de mantenimiento');
     $changes = [];
@@ -316,13 +324,6 @@ try {
         while (!file_exists($parent)) $parent = dirname($parent);
         ensure(is_dir($parent) && is_writable($parent),'Directorio de destino sin escritura');
         if (is_file($path) && hash_file('sha256',$path)===$hash) continue;
-        if ($file==='.htaccess' && is_file($path)) {
-            $rules = str_replace("\r\n","\n",file_get_contents($file));
-            ensure(str_contains(str_replace("\r\n","\n",file_get_contents($path)),trim($rules)),
-                'Revisar y combinar las directivas locales de .htaccess');
-            $files[$file] = hash_file('sha256',$path);
-            continue;
-        }
         if (str_ends_with($file,'.php')) {
             token_get_all(file_get_contents($file),TOKEN_PARSE);
         }
@@ -384,6 +385,8 @@ try {
     $deployment = lease('deploy',false);
     ensure($sha===candidate_sha() && @file_get_contents($privateFile)===$contents &&
         (!is_file("$dir/state.json") || maintenance_state()===$state),'Cambio concurrente. Repetir preflight');
+    ensure(hosting_destination($root,$privateFile,$files,$state)===[$localRules,$combinedRules,$initialPage],
+        'Cambió el destino de hosting. Repetir preflight');
     $state['candidate'] = $sha;
     $state['opened'] ??= time();
     $active = true;
@@ -411,7 +414,15 @@ try {
     save_stage('backup');
     $backup = "$dir/backup-".gmdate('Ymd-His').'-'.bin2hex(random_bytes(4));
     foreach ($changes as $file) {
-        if (is_file("$root/$file")) install_file("$root/$file","$backup/$file",false);
+        if (is_file("$root/$file")) {
+            install_file("$root/$file","$backup/$file",false);
+            if ($file==='.htaccess') ensure(hosting_file("$backup/$file")===$localRules,'Cambió .htaccess durante el respaldo');
+        }
+    }
+    if ($initialPage!==null) {
+        install_file("$root/index.html","$backup/index.html",false);
+        ensure(hosting_file("$backup/index.html",1048576)===$initialPage,'Cambió index.html durante el respaldo');
+        echo 'Respaldo privado de index.html: '.basename($backup).PHP_EOL;
     }
     save_stage('copy');
     // Install the lock namespace bridge before changing how the configuration path resolves.
@@ -424,7 +435,18 @@ try {
         unset($changes[$position]);
         $changes[] = 'availability.php';
     }
-    foreach ($changes as $file) install_file($file,"$root/$file",true);
+    foreach ($changes as $file) {
+        if ($file==='.htaccess') {
+            ensure(hosting_file("$root/$file")===$localRules,'cPanel cambió .htaccess durante la copia. Reintentar');
+            install_file($file,"$root/$file",true,$combinedRules);
+        } else {
+            install_file($file,"$root/$file",true);
+        }
+    }
+    if ($initialPage!==null) {
+        ensure(hosting_file("$root/index.html",1048576)===$initialPage && unlink("$root/index.html"),
+            'index.html cambió o no se pudo retirar. Revisar respaldo');
+    }
     save_stage('verify');
     validate_site($root,$url,$files);
     ensure($sha===candidate_sha() && $contents===@file_get_contents($privateFile),'Cambió la revisión o configuración');

@@ -1,12 +1,12 @@
 # Continuidad y recuperación
 
-## Instalación institucional sobre 74efd41
+## Primera instalación de WEB01 sobre b170a55
 
-**Pendiente de autorización y preparación en WEB01**. El último intento terminó en código 1 antes de copiar. La raíz efectiva de monisys.app es la corporativa, la carpeta privada está vacía y en la base solo se reportó rols. No hay revisión publicada confirmada. [Procedimiento canónico](../operacion/PUBLICACION_CONTINUIDAD.md) · [Matriz local de instalación](../qa/CONFIGURACION_PUBLICACION_QA.md)
+**Pendiente de primera publicación en WEB01.** El propietario confirmó el dominio independiente, PHP 8.5.14, marcador HTTPS y acceso corporativo 404. La base contiene solo `rols` canónica y existe `.env.pending`. El preflight se detuvo antes de copiar por el inventario de hosting y luego por `.htaccess`. Pendientes el usuario exclusivo de BD y sus privilegios, respaldo probado, instalación SQL, aprovisionamiento y publicación. [Procedimiento canónico](../operacion/PUBLICACION_CONTINUIDAD.md) · [QA](../qa/CONFIGURACION_PUBLICACION_QA.md)
 
-El siguiente hito es la aceptación de instalación y continuidad, con dominio independiente, respaldo restaurado en ensayo, estructura y datos de rols conciliados, permisos mínimos, plan aprobado y .env aprovisionado. Conservar desactivadas las alertas. El plan no habilita el piloto. Requerir PHP web/CLI y UAPI reales, HTTP de ambos sitios, correo, cron y SHA verificados por el propietario.
+El siguiente hito es confirmar el respaldo operativo, los permisos mínimos, el plan aprobado y el .env aprovisionado. El sitio seguirá bajo el corte externo hasta validar el SHA y la reapertura. Conservar desactivadas las alertas. El plan no habilita el piloto. Requerir PHP web/CLI y UAPI reales, HTTP de ambos sitios, correo, cron y SHA verificados por el propietario.
 
-El estado privado registra candidate al iniciar la ventana y published tras validar. Si hay fallo de copia prevalece el último SHA verificado aunque el árbol esté parcialmente sustituido. El SHA previo no demuestra integridad del árbol. Comparar log, copias y verificación HTTP. Un fallo de DDL puede dejar parte de una migración aplicada. No inferir el estado por el código del proceso. Mantener el corte o database hasta contrastar el esquema con plan y conciliar o restaurar en aislamiento.
+El estado privado registra candidate al iniciar la ventana y published tras validar. Si hay fallo de copia prevalece el último SHA verificado aunque el árbol esté parcialmente sustituido. El SHA previo no demuestra integridad del árbol. Comparar log, copias y verificación HTTP. Si se retiró la página inicial, su copia está junto al .htaccess anterior en el respaldo privado de esa ejecución. Mantenerla fuera de la raíz web durante recuperación. Para un retroceso integral previo a la instalación, realizarlo bajo el corte externo con autorización y copia verificable. Preservar las opciones de hosting más recientes y comprobar HTTPS, aislamiento y protección de internos antes de abrir. Un fallo de DDL puede dejar parte de una migración aplicada. No inferir el estado por el código del proceso. Mantener el corte o database hasta contrastar el esquema con plan y conciliar o restaurar en aislamiento.
 
 ## Histórico de las entregas sobre b8b059e
 
