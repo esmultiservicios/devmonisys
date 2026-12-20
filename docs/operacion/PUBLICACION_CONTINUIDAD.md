@@ -1,8 +1,55 @@
 # MoniSys · Instalación, publicación y recuperación en WEB01
 
-**WEB01 pendiente de primera publicación.** Sobre `b170a55` el propietario confirmó addon_domain, DocumentRoot independiente, PHP web y CLI 8.5.14, marcador HTTPS y rechazo 404 desde el sitio corporativo. Existe `.env.pending` con modo 0600 y TOTP generado. La base tiene `rols` canónica con los cuatro roles. Quedan por confirmar el carácter exclusivo de la cuenta de BD y sus privilegios efectivos. El primer intento de plan rechazó los archivos de cPanel. Tras respaldarlos y retirarlos, el segundo se detuvo porque el `.htaccess` local carecía de las reglas de MoniSys. Aún no hay SHA publicado acreditado.
+**WEB01 pendiente de primera publicación.** Sobre `d0a3d99` el propietario confirmó addon_domain, DocumentRoot independiente, PHP web y CLI 8.5.14, marcador HTTPS y rechazo 404 desde el sitio corporativo. Existe `.env.pending` con modo 0600, conexión informada y TOTP generado. La base conserva `rols` canónica. El deployment terminó en código 1 antes de copiar porque aún faltaba el `.env` definitivo. El plan sí tomó `.env.pending` y se detuvo al validar `error_log` en el bloque MultiPHP. Para decidir si el intento terminó, usar el código y la salida de la tarea de cPanel. El rótulo «in progress» puede persistir tras su finalización.
 
 Solo el propietario opera WEB01 tras autorizar la ventana. Detenerse ante cualquier diferencia, error o paso sin respaldo. Conservar resultados saneados con UTC, código y SHA. No compartir archivos de cuenta, volcados, salidas de configuración o secretos. [QA local](../qa/CONFIGURACION_PUBLICACION_QA.md) · [Configuración](CONFIGURACION_Y_ACCESO.md) · [Recuperación](../planificacion/CONTINUIDAD.md)
+
+## Finalizar WEB01 desde el estado actual
+
+1. El propietario revisa la entrega y ejecuta **Commit → Push → Update from Remote**. En cPanel se mantiene el corte inicial. Confirmar que Staging muestra el SHA aprobado. El dominio, PHP, marcador, carpeta privada, `.env.pending` y TOTP ya están preparados.
+2. Conservar el respaldo `destino-inicial.KGDK2VoQ`. Si requiere recuperar una opción operativa, consultarla en el respaldo y configurarla solo para monisys.app mediante [MultiPHP INI Editor](#recuperar-la-configuración-respaldada-de-web01). Dejar `index.html` archivado.
+3. Confirmar en cPanel y con el DBA que la cuenta de BD, incluida la indicada `esmultiservicios_root`, sea exclusiva y con los privilegios de [la tabla de permisos](#3-inspección-respaldo-y-cuenta-de-bd). Si es compartida, asignar una exclusiva y actualizar la conexión en `.env.pending` conservando el TOTP. Antes de autorizar DDL, respaldar la BD y verificar la restauración en un clon aislado.
+
+**Terminal cPanel como esmultiservicios**. Establecer las rutas y verificar el SHA. `plan` usa `.env.pending` mientras falte `.env`. Exigir salida 0 y revisar la huella y la secuencia, incluidos el resto de 001 y la dependencia 005 → 006.
+
+```bash
+(
+  set -euo pipefail
+  cd /home/esmultiservicios/repositories/devmonisys
+  read -r -p 'SHA aprobado del candidato: ' approved_sha
+  test "$(git rev-parse HEAD)" = "$approved_sha"
+  monisys_php=/opt/cpanel/ea-php85/root/usr/bin/php
+  site=/home/esmultiservicios/public_html/monisys.app
+  "$monisys_php" internal/db/publish.php plan "$site" https://monisys.app
+)
+```
+
+**DDL autorizado y respaldo verificado**. Conceder CREATE y ALTER temporalmente solo sobre la base de MoniSys. Ejecutar `migrate` con la huella revisada, de nuevo desde Terminal como esmultiservicios. Retirar los privilegios temporales aunque falle. Si falla, detenerse y conciliar el esquema antes de aprovisionar.
+
+```bash
+(
+  set -euo pipefail
+  cd /home/esmultiservicios/repositories/devmonisys
+  read -r -p 'SHA-256 del plan autorizado: ' plan_sha
+  /opt/cpanel/ea-php85/root/usr/bin/php internal/db/publish.php migrate \
+    /home/esmultiservicios/public_html/monisys.app https://monisys.app "$plan_sha"
+)
+```
+
+**Tras retirar los permisos temporales**, ejecutar el aprovisionamiento único y el preflight. Si la instalación ya tiene un `.env` aprobado, omitir `provision`.
+
+```bash
+(
+  set -euo pipefail
+  cd /home/esmultiservicios/repositories/devmonisys
+  monisys_php=/opt/cpanel/ea-php85/root/usr/bin/php
+  site=/home/esmultiservicios/public_html/monisys.app
+  "$monisys_php" internal/db/publish.php provision "$site" https://monisys.app
+  "$monisys_php" internal/db/publish.php check "$site" https://monisys.app
+)
+```
+
+Con `Preflight correcto`, el propietario ejecuta **Deploy HEAD Commit**. Esperar salida 0, estado ready, SHA verificado idéntico a Staging y comprobaciones HTTP y funcionales del [apartado de aceptación](#5-deploy-y-aceptación). Mantener desactivadas las reglas habituales. Los apartados siguientes amplían cada operación y conservan el procedimiento para recuperación o una instalación desde cero.
 
 ## 1. Aislar el dominio antes de escribir en el sitio
 
@@ -99,20 +146,7 @@ for name in php.ini .user.ini index.html; do
 done
 ```
 
-**Terminal, restauración autorizada**. Ejecutar después de revisar los dos archivos y elegir expresamente los que hagan falta. Si uno ya existe, comparar y usar el editor para conciliar. Este bloque crea con exclusividad y conserva los valores actuales. Retirar de la lista el archivo que no requiera restauración. La copia inicial queda en el respaldo.
-
-```bash
-umask 077
-for name in php.ini .user.ini; do
-  test -f "$saved/$name" && test ! -L "$saved/$name" || exit 1
-  if [ ! -e "$site/$name" ] && [ ! -L "$site/$name" ]; then
-    (set -o noclobber; cat -- "$saved/$name" > "$site/$name") || exit 1
-    cmp -- "$saved/$name" "$site/$name" || exit 1
-  fi
-done
-```
-
-Si una copia falla, detenerse y revisar el archivo recién creado antes de continuar. Verificar en cPanel que PHP web pueda leer la configuración, que sus valores sean los aprobados y que no incluya contraseñas ni rutas de secretos. Mantener `index.html` únicamente en el respaldo ya existente. En WEB01 no hace falta restaurar la página, combinar `.htaccess` ni volver a preparar `.env.pending`.
+**Recuperación autorizada en cPanel**. Comparar en privado los valores respaldados con los vigentes. Si falta una opción necesaria, abrir Software → MultiPHP INI Editor → monisys.app y guardar solamente el valor aprobado. Dejar a cPanel regenerar sus archivos. Conservar las opciones actuales y el respaldo completo. Verificar después con `plan` y `check`. El publicador reconoce los ajustes de logging de MultiPHP. `error_log` admite archivos `.log` dentro del directorio privado `/home/esmultiservicios/logs/`, con exclusión de rutas públicas, recorridos de directorio y enlaces. `log_errors` sigue siendo un flag y el handler debe corresponder a ea-php85. Mantener `index.html` archivado.
 
 **Primer destino que aún tenga index.html**. El nombre y el HTML por sí solos no acreditan el origen. El propietario identifica en privado la página de construcción, contrasta su contenido con el respaldo o evidencia del proveedor y autoriza esos bytes concretos. Mientras el sitio esté cerrado, ejecutar una sola vez como esmultiservicios, con el respaldo ya comprobado.
 
@@ -181,11 +215,7 @@ stat -c '%U:%G %a %n' "$private/.env.pending"
 
 En File Manager → Settings → Show Hidden Files, editar exclusivamente la copia privada. Usar el host local y puerto confirmados, nombre completo de BD y usuario y contraseña JSON. Conservar la clave generada en el respaldo privado. No pegar valores en terminal, mensajes, grabaciones o Git. Confirmar modo y propietario tras guardar. No habilitar monitor o correo sin sus datos completos.
 
-**Lectura** desde el clon. Confirmar que no existe un override inesperado en ningún proceso. Revisar el listado y la huella antes de conceder DDL.
-
-```bash
-"$monisys_php" internal/db/publish.php plan "$site" "$origin"
-```
+Confirmar que no existe un override inesperado en ningún proceso. Usar los comandos agrupados de [Finalizar WEB01](#finalizar-web01-desde-el-estado-actual) para consultar el plan. Revisar el listado y la huella antes de conceder DDL.
 
 | Estado observado | Plan permitido |
 | --- | --- |
@@ -198,10 +228,6 @@ El publicador consolida en memoria los seis ficheros numerados de internal/db. C
 
 **Solo con pendientes, respaldo restaurado en ensayo, ventana, DDL temporal y autorización concreta**. En Bash introducir la huella pública de 64 hexadecimales del plan revisado. El comando revalida el plan bajo bloqueo. El DDL puede confirmar parcialmente. Cualquier fallo exige detenerse y volver a inspeccionar. Si no hay pendientes, saltar este bloque.
 
-```bash
-read -r -p 'SHA-256 del plan autorizado: ' plan_sha
-"$monisys_php" internal/db/publish.php migrate "$site" "$origin" "$plan_sha"
-```
 
 Retirar de inmediato CREATE y ALTER en Current Databases → Privileged Users → usuario → Make Changes. Confirmar salida 0 y esquema 001–006, FK de alerta_reglas a servicios, FK de incidentes a alerta_reglas, abierto generado e índice único compuesto unico. Las reglas permanecen desactivadas.
 
@@ -214,10 +240,6 @@ SELECT COUNT(*) FROM alerta_reglas WHERE activa<>0;
 
 **Aprovisionamiento único** si falta .env. Valida y crea de forma exclusiva, retira el pendiente tras éxito. Si se interrumpe, comparar ambos en privado y conservar copias antes de decidir. **Preflight de lectura** al terminar. Exigir código 0, Preflight correcto, inventario y SHA esperado. Un aviso de variable ausente es normal con la ruta convencional.
 
-```bash
-"$monisys_php" internal/db/publish.php provision "$site" "$origin"
-"$monisys_php" internal/db/publish.php check "$site" "$origin"
-```
 
 ## 5. Deploy y aceptación
 
@@ -240,7 +262,7 @@ Aplicar el mismo prefijo a las tareas habilitadas de hosts, Alertas y recuperaci
 
 **Solo el propietario** pulsa Deploy HEAD Commit tras todos los controles. La receta de .cpanel.yml ejecuta el publicador del clon. Durante deploy quedan excluidos el DDL, el aprovisionamiento y los volcados. Guarda candidate y conserva published hasta verificar los archivos, esquema y HTTP. Comprueba drain por el dominio ya instalado, espera bloqueos web y workers, respalda los ficheros reemplazados en backup-UTC-identificador y copia por renombrado. Verifica SHA-256, sonda, portada, panel y JS durante mantenimiento. El respaldo incremental conserva los ficheros reemplazados y el index.html autorizado que vaya a retirarse. Conservar copia integral anterior. El control verifica la portada raíz durante mantenimiento, Retry-After y el rechazo HTTP de los archivos internos y de configuración PHP. La selección de portada da prioridad exclusiva a index.php.
 
-Exigir salida 0, drain → backup → copy → verify → ready y SHA verificado igual al commit, HEAD y Last Deployed SHA. Si aparece queued, consultar log de tarea y su código final con WHM, no relanzar hasta conciliar. Comprobar como esmultiservicios en lectura.
+Exigir salida 0, drain → backup → copy → verify → ready y SHA verificado igual al commit, HEAD y Last Deployed SHA. Si cPanel sigue mostrando queued o in progress, consultar la salida y el código final de la tarea con WHM antes de relanzar. Comprobar como esmultiservicios en lectura.
 
 ```bash
 git rev-parse HEAD

@@ -26,12 +26,26 @@ function hosting_file(string $path, int $limit = 131072): ?string
     return $bytes;
 }
 
-function hosting_php_setting(string $key, string $value): bool
+function hosting_php_setting(string $key, string $value, bool $flag = false): bool
 {
-    if ($key === 'session.save_path') return (bool)preg_match('~^(?:/[a-zA-Z0-9_./-]+|"/[a-zA-Z0-9_./-]+")$~D', $value);
-    if (in_array($key, ['display_errors','expose_php'], true)) return in_array(strtolower($value), ['off','0'], true);
+    // MultiPHP writes quoted strings in Apache and may omit the quotes in INI.
+    if (preg_match('/^(["\x27])(.*)\1$/D', $value, $quoted)) $value = $quoted[2];
+    if (in_array($key, ['display_errors','expose_php'], true)) {
+        return in_array(strtolower($value), ['off','false','no','0'], true);
+    }
     if (in_array($key, ['log_errors','zlib.output_compression'], true)) {
-        return in_array(strtolower($value), ['on','off','0','1'], true);
+        return in_array(strtolower($value), ['on','off','true','false','yes','no','0','1'], true);
+    }
+    if ($flag) return false;
+    if ($key === 'error_log') {
+        // cPanel's account logs are outside the public and staging trees.
+        return preg_match('~^/home/esmultiservicios/logs/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.log$~D', $value)
+            && hosting_path_is_plain(dirname($value)) && hosting_path_is_plain($value)
+            && (!file_exists($value) || is_file($value));
+    }
+    if ($key === 'session.save_path') {
+        return preg_match('~^/[a-zA-Z0-9_./-]+$~D', $value)
+            && !preg_match('~//|/\.\.?(?:/|$)|^/home/esmultiservicios/(?:public_html|repositories)(?:/|$)~', $value);
     }
     return in_array($key, ['max_execution_time','max_input_time','max_input_vars','memory_limit',
         'post_max_size','session.gc_maxlifetime','upload_max_filesize'], true)
@@ -42,11 +56,12 @@ function validate_hosting_ini(string $bytes, string $name): void
 {
     ensure(!preg_match('/[\x00-\x08\x0b-\x1f\x7f]/', str_replace("\r\n", "\n", $bytes)),
         "Caracteres de control en configuración ($name)");
-    foreach (preg_split('/\r\n|\n/', $bytes) as $line) {
+    foreach (preg_split('/\r\n|\n/', $bytes) as $i => $line) {
         $line = trim($line, " \t");
         if ($line === '' || str_starts_with($line, ';') || $line === '[PHP]') continue;
-        ensure(preg_match('/^([\w.]+)\s*=\s*(.+)$/D', $line, $parts)
-            && hosting_php_setting($parts[1], $parts[2]), "Ajuste PHP sin reconocer ($name)");
+        $context = "$name, línea ".($i + 1);
+        ensure(preg_match('/^([\w.]+)[ \t]*=[ \t]*(.+)$/D', $line, $parts), "Sintaxis INI sin reconocer ($context)");
+        ensure(hosting_php_setting($parts[1], $parts[2]), "Ajuste PHP incompatible ($context, {$parts[1]})");
     }
 }
 
@@ -107,8 +122,9 @@ function validate_htaccess_hosting(string $local): void
                 "$error. Handler PHP distinto de ea-php85 o no reconocido");
             $handler = true;
         } else {
-            ensure($module !== null && preg_match('/^php_(?:value|flag)[ \t]+([\w.]+)[ \t]+(.+)$/D', $line, $m)
-                && hosting_php_setting($m[1], $m[2]), "$error. Ajuste PHP administrado no reconocido");
+            ensure($module !== null && preg_match('/^php_(value|flag)[ \t]+([\w.]+)[ \t]+(.+)$/D', $line, $m),
+                "$error. Sintaxis PHP administrada no reconocida");
+            ensure(hosting_php_setting($m[2], $m[3], $m[1] === 'flag'), "$error. Ajuste PHP incompatible ({$m[2]})");
         }
     }
     ensure($block === null, '.htaccess local con bloque cPanel sin cerrar');

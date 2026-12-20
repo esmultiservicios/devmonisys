@@ -1,8 +1,8 @@
 # Continuidad y recuperación
 
-## Primera instalación de WEB01 sobre b170a55
+## Primera instalación de WEB01 sobre d0a3d99
 
-**Pendiente de primera publicación en WEB01.** El propietario confirmó el dominio independiente, PHP 8.5.14, marcador HTTPS y acceso corporativo 404. La base contiene solo `rols` canónica y existe `.env.pending`. El preflight se detuvo antes de copiar por el inventario de hosting y luego por `.htaccess`. Pendientes el usuario exclusivo de BD y sus privilegios, respaldo probado, instalación SQL, aprovisionamiento y publicación. [Procedimiento canónico](../operacion/PUBLICACION_CONTINUIDAD.md) · [QA](../qa/CONFIGURACION_PUBLICACION_QA.md)
+**Pendiente de primera publicación en WEB01.** El propietario confirmó el dominio independiente, PHP 8.5.14, marcador HTTPS y acceso corporativo 404. La base contiene solo `rols` canónica y existe `.env.pending`. Deploy terminó con código 1 porque faltaba `.env`. El plan leyó `.env.pending` y se detuvo con la directiva `error_log` de MultiPHP. El ajuste local valida estos bloques y conserva los archivos administrados por cPanel. Pendientes el usuario exclusivo de BD y sus privilegios, respaldo probado, instalación SQL, aprovisionamiento y publicación. [Procedimiento canónico](../operacion/PUBLICACION_CONTINUIDAD.md) · [QA](../qa/CONFIGURACION_PUBLICACION_QA.md)
 
 El siguiente hito es confirmar el respaldo operativo, los permisos mínimos, el plan aprobado y el .env aprovisionado. El sitio seguirá bajo el corte externo hasta validar el SHA y la reapertura. Conservar desactivadas las alertas. El plan no habilita el piloto. Requerir PHP web/CLI y UAPI reales, HTTP de ambos sitios, correo, cron y SHA verificados por el propietario.
 

@@ -295,7 +295,15 @@ try {
             }
             return monisys_read_config($source,$contents);
         });
-        if (!$config) $errors[]='Revisar '.(monisys_config_override() ? 'la ruta explícita' : monisys_config_default()).' y el procedimiento de aprovisionamiento';
+        if (!$config) {
+            $pending = dirname($privateFile).'/.env.pending';
+            if ($source === $privateFile && basename($privateFile) === '.env' && !file_exists($privateFile)
+                && !is_link($privateFile) && is_file($pending) && !is_link($pending)) {
+                $errors[]='Instalación inicial pendiente: ejecutar plan, migrate si corresponde, provision y check antes de Deploy HEAD Commit';
+            } else {
+                $errors[]='Revisar '.(monisys_config_override() ? 'la ruta explícita' : monisys_config_default()).' y el procedimiento de aprovisionamiento';
+            }
+        }
     }
     if ($errors) throw new RuntimeException(implode(PHP_EOL,$errors));
     $installed = is_file("$root/availability.php");

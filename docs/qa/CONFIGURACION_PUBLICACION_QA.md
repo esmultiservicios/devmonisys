@@ -1,5 +1,26 @@
 # MoniSys · Configuración privada del publicador
 
+## Homologación con el bloque MultiPHP de WEB01 · base d0a3d99
+
+Se volvió a consultar el hilo «01 - Infraestructura y Publicaciones WEB01» de ZYNKO, `bin/cpanel-release.php`, `bin/cpanel-deploy.php` y la guía canónica, en lectura. El hilo registra el SHA 8acdcde y 20 recursos HTTPS cotejados con cPanel, con recibo privado y WSS aún pendientes en ese reporte. ZYNKO conserva los bloques generados al construir el candidato, controla handlers ajenos al bloque, respalda .user.ini e inventaría los bytes finales. MoniSys comparte composición, inventario y respaldo, y conserva su propio flujo autoritativo para instalación parcial, mantenimiento de aplicación y PHP 8.5. El supervisor WSS y el ejecutor de ZYNKO corresponden a sus servicios y no son dependencias de MoniSys.
+
+El bloqueo del plan era la política de valores PHP, que carecía de una categoría para rutas privadas de logs. Se comparte la validación de valores entre bloques y archivos INI. Se distinguen flags, tamaños y rutas, con diagnóstico de clave y línea sin registrar los valores. `error_log` se restringe al directorio privado de logs de la cuenta, a un archivo .log y a rutas sin enlaces. El comando deploy exige .env definitivo, con diagnóstico específico si detecta .env.pending antes del alta.
+
+### Ensayo completo con el bloque suministrado
+
+Apache 2.4.54 y PHP 8.5.13 FastCGI de Laragon, con MariaDB 10.11.14 portátil en loopback. Se extrajo el bloque exacto de WEB01 del encargo, en UTF-8 y LF, con SHA-256 `3f5eefb9d869963d7d67e1981d38af8b23389370d2653004b6efce8e6e307b25`. Incluye ambos IfModule de MultiPHP y las dos apariciones de error_log y log_errors, además del handler ea-php85. En un clon desechable se invocó el publicador actualizado con su auxiliar bajo nombres de prueba. Se mantuvieron la comprobación real del SHA base y la validación SQL y HTTP.
+
+| Caso | Resultado |
+| --- | --- |
+| A · raíz como WEB01 | Únicamente .htaccess exacto, .well-known y marcador. Deploy previo al alta salió 1 y señaló la secuencia de instalación. Plan salió 0 desde .env.pending. |
+| B · configuración INI | Mismo bloque y archivos INI representativos con error_log y log_errors en valores citados y sin comillas. Plan, migración, aprovisionamiento, check y despliegue terminaron en 0. Ambos INI quedaron idénticos byte por byte. |
+| C, D y K · base parcial y flujo completo | Las dos bases empezaron con rols y sus cuatro filas. En A se rechazaron DDL sin permisos y una huella alterada, conservando rols como única tabla. El plan autorizado terminó en 006, con 15 tablas, roles originales, índice unico y cero reglas activas. Se retiró CREATE y ALTER antes de provision. .env conservó los bytes de .env.pending y el pendiente se retiró. Check salió 0. |
+| E–H · repetición y regeneración | En A y B dos publicaciones con salida 0 y cero cambios en la segunda. Bloques de hosting conservados byte por byte y un único bloque MoniSys. Cuando se regeneró el bloque de hosting con otro valor de log_errors, se conservó su nuevo contenido. |
+| I · incompatibilidades | Se rechazaron error_log en una ruta pública o con recorrido, error_log como flag, auto_prepend_file, handler 8.2, duplicación de bloques y error_log público en .user.ini. El preflight no modificó las configuraciones probadas. |
+| J · mantenimiento y SHA | Se forzó HTTP 500 en el JavaScript. Salida 1 y estado recovery con el último SHA intacto. Raíz y POST devolvieron 503 con Retry-After 10. El .htaccess regenerado quedó en el respaldo. Al reintentar, salida 0, ready y portada 200. HTTP 403 en php.ini, .user.ini e internos. |
+
+Windows ejecutó las reglas de Apache y sirvió MoniSys mediante FastCGI. Los módulos php8 y LSAPI de cPanel quedaron como bloques condicionales preservados. La escritura real en logs, las ACL y la aceptación efectiva de WEB01 corresponden a la verificación del propietario. [Procedimiento para WEB01](../operacion/PUBLICACION_CONTINUIDAD.md#finalizar-web01-desde-el-estado-actual)
+
 ## Compatibilidad con los archivos de cPanel · base b170a55
 
 El propietario confirmó addon_domain, marcador HTTPS y 404 vía el sitio corporativo. `plan` se detuvo primero por el inventario privado de hosting y después por la exigencia de un bloque MoniSys preexistente en .htaccess. En ZYNKO se revisó en lectura `bin/cpanel-release.php`, que conserva bloques cPanel al generar el archivo público, y `bin/cpanel-deploy.php`, que mantiene .user.ini fuera de la carga gestionada. MoniSys aplica esos principios en su publicador, con validación de contenido, un bloque delimitado y el mecanismo de respaldo que ya existía.
