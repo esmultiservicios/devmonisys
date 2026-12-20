@@ -1,6 +1,50 @@
 # MoniSys · Configuración privada del publicador
 
-## Configuración institucional 2027
+## Instalación integral y publicación segura · 20 de diciembre de 2026
+
+Base local y del último intento reportado `74efd417237191f26044623bbd59425dbe45fdc5`. Falló antes de copiar por ausencia de .env. El alias corporativo y el esquema limitado a rols también impiden aceptar WEB01. Ninguna conexión a WEB01 ni a BD habituales. [Diagnóstico y procedimiento del propietario](../operacion/PUBLICACION_CONTINUIDAD.md)
+
+### Referencia e implementación
+
+Se consultó el hilo de Codex «01 - Infraestructura y Publicaciones WEB01» de ZYNKO y, en lectura, su .cpanel.yml, public/install.php, bin/cpanel-deploy.php, bin/cpanel-preflight.sh, docs/CPANEL_GIT_DEPLOYMENT.md y docs/INSTALACION-Y-RECUPERACION.md. En el cierre 8acdcde coincidían Git/cPanel y 20 recursos HTTPS. Quedaban pendientes recibo privado, supervisor y WSS. No se localizó un acta del primer instalador productivo. Su código y guía separan alta sobre BD vacía, configuración externa, sellado, preflight, actualización y recuperación. Se reutiliza el principio de control por SHA y estructura, sin trasladar instalador web, systemd, claves ni tablas ajenas.
+
+En MoniSys el mecanismo QA Start-MonisysQa.ps1 ya recorría 001–006 y añadía fixtures. Se mantuvo como referencia independiente. El único archivo nuevo, [migration_plan.php](../../internal/db/migration_plan.php), es un auxiliar CLI del publicador para consolidar esos SQL, contrastar SHOW CREATE y calcular pendientes. El antiguo SELECT LIMIT 0 solo comprobaba parte de las columnas. El auxiliar carece de conexión o ejecución autónoma. La gramática se limita a las migraciones revisadas. Cualquier ampliación exige revisar inventario y comparación. Se reutilizó totp_open para contrastar una clave pendiente sin publicarla.
+
+### Ensayo aislado
+
+PHP 8.2.30 de Laragon y MariaDB 10.11.14 Win64 portátil, SHA-256 de distribución `838b7d91b871a30c2e42e5ceff9c6859ddd061b57328fb7cb51154af9bd8ddf4`. Instancia privada 127.0.0.1:38351 sin servicio de sistema, HTTP PHP en 127.0.0.1:38453. Credenciales ficticias y MONISYS_CONFIG_FILE de proceso. En un clon temporal local sin cambios en los ficheros versionados se ejecutó el publicador actualizado con nombre de ensayo, usando el auxiliar y una referencia al decodificador TOTP actualizado. La carga web fue el inventario real de HEAD. Esto permite verificar el SHA base sin preparar el índice ni crear un commit. La próxima revisión del propietario necesita su propia verificación. La selección convencional sin override y la transición JSON tienen evidencia anterior más abajo.
+
+| Prueba | Resultado observado |
+| --- | --- |
+| A, B, C y D | Vacía, solo rols con las cuatro semillas, solo rols vacía y prefijo hasta 005 convergieron en 15 tablas. La quinta comprobación sobre el estado completo no encontró pendientes. Sin privilegio REFERENCES en MariaDB. |
+| Equivalencia independiente | SHA-256 `e69e0fcf77c3334d9a53b4f459ad65fdd038665d2a992888a2ea1b6aab697afa` en referencia y cuatro recorridos. Se usó la salida por lotes de SHOW CREATE TABLE en orden de SHOW TABLES, omitiendo solo el contador AUTO_INCREMENT de tabla y agregando las filas ordenadas de rols. |
+| Rechazos de estructura | Código 1 para rols con estructura o nombres divergentes, 002 interrumpida, pérdida de unicidad en incidentes o cambio de acción FK. No se corrigieron datos automáticamente. |
+| Integridad y permisos | Código 1 por mala contraseña, permisos insuficientes de uso o DDL, permiso sobrante DROP, huella de plan distinta y migrate sobre sitio activo sin ventana database. Base vacía intacta tras denegar DDL. |
+| Privado | Ausencia, sintaxis inválida y clave defectuosa rechazadas. provision 0 con contenido idéntico, retiro del pendiente, segundo intento 1 sin sobrescritura. La lectura con bloqueo exclusivo en Windows se corrigió usando el propio descriptor. |
+| Aislamiento | Prueba local de la función de decisión con inventario ficticio de addon, alias, conflicto y ausencia. Se rechazó la raíz literal corporativa antes de cualquier conexión. En HTTP se rechazaron ruta incorrecta, marcador distinto y contenido ajeno. No se creó el estado ni se copiaron archivos durante estos rechazos. |
+| Copia inicial completa | check 0, deploy de ensayo 0. 185 cambios, verificación y ready. Ninguna plantilla privada, documento, SQL, publicador, auxiliar ni piloto en la copia. Se buscaron las dos contraseñas y clave generadas en el sitio y registros de HTTP/publicador, sin coincidencias. |
+| Sesión y TOTP | Login admin, usuario sin permiso 403, desafío TOTP y acceso autorizado tras verificar código. Rechazo de otra clave válida de 32 bytes. La sesión admin anterior siguió abriendo Servicios, Alertas y Reportes tras la ventana. |
+| Fallo y continuidad | hold 0, portada y POST 503 con Retry-After 10. Fallo inyectado del JS en verificación, salida 1 y recovery con último SHA intacto. Reintento 0 y ready. Servicios TCP de loopback, Alertas y recuperación sin correo en cola. Lecturas acumuladas 1 → 1 → 1 → 2 antes, durante, en recuperación y al reabrir. Cero reglas activas en QA. |
+| Restauración | mariadb-dump consistente de la referencia sintética y restauración en otra BD de la instancia. Coincidieron 15 SHOW CREATE TABLE y 15 CHECKSUM TABLE. |
+| Revisión separada | Comparación contra la importación directa, pruebas negativas de DDL, destino y acceso, revisión de rutas de fallo y del diff. Sintaxis PHP, fragmentos PHP del procedimiento, enlaces y git diff --check. Revisión local del mismo equipo, sin auditor externo. |
+
+Registro saneado del ensayo final, UTC del 20 de diciembre. Candidato y último SHA verificado `74efd417237191f26044623bbd59425dbe45fdc5` en el clon de QA.
+
+```text
+22:09:19 drain → backup → copy
+22:09:20 verify
+22:09:21 ready       exit 0
+22:09:28 database    exit 0
+22:09:31 verify → recovery   HTTP asset/js/availability.js   exit 1
+22:09:34 drain → backup → copy → verify
+22:09:35 ready       exit 0
+```
+
+Se separó el tiempo del proceso de despliegue del arranque, clon y resto del ensayo. La copia completa con verificaciones terminó en 4,75 s y la recuperación en 3,33 s. El límite anterior de 70 s no se reprodujo en el publicador. Sin traza de aquel corte no es posible atribuirle una causa concreta. Se cerraron servidor HTTP e instancia MariaDB y se retiraron el entorno temporal, clon, bases, scripts, binarios y registros privados. Solo queda el resumen saneado.
+
+**Pendiente en WEB01** validar UAPI real, vhosts y aislamiento del padre, permisos y usuario Unix, PHP efectivo de tarea y pool, open_basedir, inventario y rol real, permisos indirectos, claves y respaldo productivo, HTTPS/SMTP, cron y el SHA que apruebe el propietario. No se acreditan Linux, Apache de WEB01 ni cPanel con este ensayo de Windows.
+
+## Configuración institucional 2027 · histórico
 
 Base de esta entrega `0552e12` en `main`. El registro de WEB01 aportado por el propietario muestra que el publicador seleccionó la ruta convencional de esa revisión porque MONISYS_CONFIG_FILE estaba ausente. Faltaba `/home/esmultiservicios/credentials/monisys/config.json`. La tarea terminó con código 1 antes de copiar y el ejecutor registró la cola vacía. La interfaz continuó mostrando queued.
 

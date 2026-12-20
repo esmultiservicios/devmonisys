@@ -2,6 +2,10 @@
 
 Este anexo documenta la entrega local sobre 548e7df. El documento maestro original queda pendiente de cotejo cuando esté disponible en el proyecto.
 
+## Puerta de aceptación de WEB01 sobre 74efd41
+
+La primera instalación requiere aislamiento del dominio respecto del sitio corporativo, respaldo probado, comprobación del prefijo real de 001–006, autorización específica del DDL pendiente y configuración externa común. El propietario conserva las cuatro operaciones de publicación. La aceptación sigue pendiente de verificar en WEB01 los permisos, PHP efectivo, SHA, respuesta de mantenimiento y recuperación. [Procedimiento](../operacion/PUBLICACION_CONTINUIDAD.md) · [Evidencia local](../qa/CONFIGURACION_PUBLICACION_QA.md)
+
 ## Publicaciones y continuidad
 
 La publicación utiliza una ventana por instancia. El estado privado funciona con la base principal fuera de servicio. El despliegue termina al validar archivos, esquema y respuesta HTTP. La recuperación exige una nueva comprobación satisfactoria.

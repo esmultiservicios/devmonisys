@@ -2,7 +2,11 @@
 // Run from the managed checkout, never from the live directory.
 if (PHP_SAPI !== 'cli') exit(1);
 require_once dirname(__DIR__).'/maintenance.php';
+require_once dirname(__DIR__).'/totp.php';
+require_once __DIR__.'/migration_plan.php';
 umask(0077);
+ini_set('display_errors','0');
+if (function_exists('mysqli_report')) mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 function ensure(bool $ok, string $message): void
 {
@@ -76,39 +80,131 @@ function manifest(): array
     return $result;
 }
 
-function validate_database(array $config): void
+function candidate_sha(): string
 {
-    $key = $config['panel']['totp_key'] ?? null;
-    ensure(is_string($key) && strlen((string)base64_decode($key,true))===32,'Clave TOTP ausente o inválida');
-    $db = monisys_connect($config,'panel');
-    $tables = [
-        'usuarios'=>'usuarios_id,clientes_id,rols_id,email,pass,estado,has_expiration,expiration_date,session_revision',
-        'rols'=>'rols_id,nombre','clientes'=>'clientes_id,empresa,rtn','clientes_correo'=>'clientes_id,email',
-        'tipos'=>'tipos_id,nombre','hosts'=>'hosts_id,clientes_id,host,activo','logs'=>'clientes_id,hosts_id,fecha,mensaje',
-        'password_recovery_limits'=>'bucket,period,attempts','password_recovery_requests'=>'id,email,expires_at',
-        'password_recovery_tokens'=>'token_hash,usuarios_id,expires_at','account_totp'=>'usuarios_id,secret_box,last_step,backup_hashes',
-        'servicios'=>'clientes_id,id,revision,activo,baja','servicio_lecturas'=>'id,servicio_id,revision,fecha,correcto',
-        'alerta_reglas'=>'clientes_id,servicio_id,causa,activa,cursor_id','incidentes'=>'clientes_id,servicio_id,causa,abierto',
-    ];
-    foreach ($tables as $table=>$columns) {
-        try {
-            if (@$db->query("SELECT $columns FROM $table LIMIT 0")) continue;
-        } catch (mysqli_sql_exception) {
-            // Surface only the known table name, never the driver's message.
-        }
-        throw new MonisysConfigError("Esquema incompatible o lectura denegada ($table)");
+    $sha = trim((string)shell_exec('git rev-parse --verify HEAD'));
+    $scope = PHP_OS_FAMILY==='Windows' ? '--untracked-files=no' : '--untracked-files=normal';
+    ensure(preg_match('/^[0-9a-f]{40}$/D',$sha) && trim((string)shell_exec('git branch --show-current'))==='main'
+        && trim((string)shell_exec("git --no-optional-locks status --porcelain $scope && echo CLEAN"))==='CLEAN'
+        && !preg_match('/^[a-zS] /m',(string)shell_exec('git ls-files -v')), 'Revisar HEAD, main e integridad del clon Git');
+    return $sha;
+}
+
+function domain_data(string $operation): array
+{
+    $data = json_decode((string)shell_exec('/usr/local/cpanel/bin/uapi --output=json DomainInfo '.$operation),true);
+    ensure(($data['result']['status'] ?? null)==1 && is_array($data['result']['data'] ?? null),
+        'UAPI DomainInfo no disponible. Verificar permisos con WHM');
+    return $data['result']['data'];
+}
+
+function require_addon_domain(array $domains): void
+{
+    ensure(($domains['main_domain'] ?? '')==='esmultiservicios.com'
+        && in_array('monisys.app',$domains['addon_domains'] ?? [],true)
+        && !in_array('monisys.app',$domains['parked_domains'] ?? [],true),'Dominio compartido o sin alta independiente');
+}
+
+function validate_destination(string $root,string $url): void
+{
+    $production = $url==='https://monisys.app';
+    if ($production) {
+        ensure($root==='/home/esmultiservicios/public_html/monisys.app'
+            && getcwd()==='/home/esmultiservicios/repositories/devmonisys','Ruta WEB01 incorrecta');
+        require_addon_domain(domain_data('list_domains'));
+        $domain = domain_data('single_domain_data domain=monisys.app');
+        ensure(rtrim($domain['documentroot'] ?? '','/')===$root,'DocumentRoot incorrecto');
+    } else {
+        ensure(PHP_OS_FAMILY==='Windows' && monisys_config_override()!==null
+            && preg_match('~^http://127\.0\.0\.1:[1-9][0-9]{3,4}$~D',$url)
+            && basename($root)==='monisys.app' && !str_starts_with(strtolower(str_replace('\\','/',$root)),'c:/laragon/www/'),
+            'Destino QA inválido');
     }
-    $db->close();
+    ensure(is_dir($root) && is_writable($root) && !is_link($root)
+        && !str_starts_with(strtolower(getcwd().DIRECTORY_SEPARATOR),strtolower($root.DIRECTORY_SEPARATOR))
+        && !str_starts_with(strtolower($root.DIRECTORY_SEPARATOR),strtolower(getcwd().DIRECTORY_SEPARATOR)), 'Destino sin aislamiento o escritura');
+    $proof = "$root/monisys-origin.txt";
+    ensure(!is_link($proof) && is_file($proof) && preg_match('/^[0-9a-f]{64}\n?$/D',$marker=file_get_contents($proof)),
+        'Falta identificador público monisys-origin.txt');
+    $probe = curl_init("$url/monisys-origin.txt");
+    curl_setopt_array($probe,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>8]);
+    ensure(curl_exec($probe)===$marker && curl_getinfo($probe,CURLINFO_RESPONSE_CODE)===200,'Identidad HTTP del destino incorrecta');
+    if ($production) {
+        $probe = curl_init('https://esmultiservicios.com/monisys.app/monisys-origin.txt');
+        curl_setopt_array($probe,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>8]);
+        ensure(curl_exec($probe)!==false && in_array(curl_getinfo($probe,CURLINFO_RESPONSE_CODE),[403,404],true),
+            'Verificar aislamiento de la subcarpeta bajo el sitio corporativo');
+    }
+}
+
+function validate_database(array $config, bool $planning=false, ?string $approval=null): void
+{
+    global $url,$sha;
+    $key = $config['panel']['totp_key'] ?? null;
+    ensure(is_string($key) && strlen($key)===44 && strlen($raw=(string)base64_decode($key,true))===32
+        && base64_encode($raw)===$key,'Clave TOTP ausente o inválida');
+    $panel = $config['panel']['database'] ?? [];
+    $production = $url==='https://monisys.app';
+    ensure(in_array($panel['host'] ?? '',$production ? ['localhost','127.0.0.1'] : ['127.0.0.1'],true)
+        && ($production ? ($panel['name'] ?? '')==='esmultiservicios_monisys'
+            : (preg_match('/^monisys_qa(?:_[a-z0-9]+)?$/D',$panel['name'] ?? '') && ($panel['port'] ?? 3306)!==3306))
+        && strtolower($panel['username'] ?? '')!=='root','Revisar identidad de la base institucional o QA');
+    $db = monisys_connect($config,'panel');
+    $db->set_charset('utf8mb4');
+    $grants = schema_privileges($db);
+    require_privileges($grants,['SELECT','INSERT','UPDATE','DELETE']);
+    if ($production) ensure(str_contains($db->server_info,'10.11.') && str_contains($db->server_info,'MariaDB'),'Revisar versión MariaDB de WEB01');
+    $allowed = ['SELECT','INSERT','UPDATE','DELETE'];
+    if ($planning) array_push($allowed,'CREATE','ALTER','REFERENCES');
+    ensure(!array_diff($grants,$allowed),'Revisar privilegios adicionales o retirar DDL del panel');
+    if ($approval!==null) {
+        ensure((int)$db->query("SELECT GET_LOCK('monisys.schema',0)")->fetch_row()[0]===1,'Otra migración en curso');
+    }
+    $pending = migration_plan($db);
+    if ($db->query("SHOW TABLES LIKE 'account_totp'")->num_rows) {
+        $boxes = $db->query('SELECT usuarios_id,secret_box FROM account_totp WHERE secret_box IS NOT NULL',MYSQLI_USE_RESULT);
+        while ($row=$boxes->fetch_assoc()) {
+            try { totp_open($row['secret_box'],(int)$row['usuarios_id'],$raw); }
+            catch (Throwable) { throw new RuntimeException('Recuperar clave TOTP original o revisar inscripción'); }
+        }
+        $boxes->free();
+    }
     $monitor = $config['monitor']['database'] ?? [];
-    if (!is_array($monitor)) throw new MonisysConfigError('Configuración de monitor inválida');
+    ensure(is_array($monitor),'Configuración de monitor inválida');
     if (!empty($config['monitor']['targets']) || !empty($config['monitor']['mail']['method'])
         || array_filter(array_diff_key($monitor,['port'=>true]))) {
         foreach (['host','port','name'] as $field) {
-            ensure(($monitor[$field] ?? null)===$config['panel']['database'][$field],'Destino de monitor incompatible');
+            ensure(($monitor[$field] ?? null)===$panel[$field],'Destino de monitor incompatible');
         }
+        ensure(strtolower($monitor['username'] ?? '')!=='root' && $monitor['username']!==$panel['username'],'Usar cuenta exclusiva de monitor');
         $worker = monisys_connect($config,'monitor');
+        $allowed = ['SELECT','INSERT','UPDATE'];
+        $rights = schema_privileges($worker);
+        require_privileges($rights,!empty($config['monitor']['mail']['method']) ? $allowed : ['SELECT','INSERT']);
+        ensure(!array_diff($rights,$allowed),'Revisar privilegios del monitor');
         $worker->close();
     }
+    if ($pending) {
+        echo 'Pendientes: '.implode(', ',array_keys($pending)).PHP_EOL;
+        ensure($planning,'Esquema incompleto. Revisar plan');
+        $digest = hash('sha256',json_encode([$sha,$panel['host'],$panel['name'],$panel['port'],$pending],JSON_THROW_ON_ERROR));
+        echo "Plan SHA-256 $digest\n";
+        if ($approval!==null) {
+            ensure(hash_equals($digest,$approval),'Plan distinto del autorizado');
+            $needed = str_contains($db->server_info,'MariaDB') ? ['CREATE'] : ['CREATE','REFERENCES'];
+            if (isset($pending['003_session_revision.sql'])) $needed[]='ALTER';
+            require_privileges($grants,$needed);
+            foreach ($pending as $name=>$statements) {
+                echo "Aplicando $name\n";
+                foreach ($statements as $statement) $db->query($statement);
+                ensure(migration_plan($db)===array_diff_key($pending,[$name=>true]),"Comprobar $name antes de continuar");
+                unset($pending[$name]);
+                echo "Verificada $name\n";
+            }
+        }
+    }
+    if (!$pending) echo "Esquema verificado 001–006. Reglas desactivadas.\n";
+    $db->close();
 }
 
 function validate_site(string $root,string $url,array $files): void
@@ -130,58 +226,81 @@ function validate_site(string $root,string $url,array $files): void
 $command = $argv[1] ?? '';
 $root = realpath($argv[2] ?? '');
 $url = rtrim($argv[3] ?? '','/');
-
+$planning = in_array($command,['plan','migrate'],true);
 $active = false;
+
+function diagnostic(Throwable $e): string
+{
+    if ($e instanceof mysqli_sql_exception) return 'SQL código '.(int)$e->getCode().'. Revisar estructura, permisos y último paso';
+    return $e instanceof RuntimeException ? $e->getMessage() : 'Validación fallida';
+}
+
 try {
-    ensure(in_array($command,['deploy','hold','check','provision'],true) && $root && is_dir($root) && is_writable($root)
-        && $root!==dirname(__DIR__,2) && preg_match('~^https://monisys\.app$|^http://127\.0\.0\.1:\d+$~D',$url),'Destino');
-    echo monisys_config_override() !== null
-        ? "MONISYS_CONFIG_FILE definida. Se valida la ruta explícita.\n"
-        : "MONISYS_CONFIG_FILE ausente. Se valida la ruta privada convencional.\n";
-    $file = monisys_config_path($root, $command === 'provision');
-    $dir = maintenance_dir($file);
-    ensure($dir && is_writable(dirname($dir)) && !is_link($dir)
-        && (!is_dir($dir) || is_writable($dir)),'Directorio de mantenimiento inválido o sin escritura');
-    ensure(PHP_VERSION_ID>=80200 && extension_loaded('mysqli') && extension_loaded('curl')
-        && function_exists('shell_exec') && function_exists('token_get_all'),'PHP');
-    if ($command==='provision') {
-        ensure(basename($file)==='.env','Aprovisionar en .env. Usar check para validar un JSON transitorio.');
-        ensure(!file_exists($file),'Ya existe configuración privada. Se conserva.');
-        $pending = dirname($file).'/.env.pending';
-        validate_database(monisys_read_config($pending,$contents));
-        // Exclusive creation also works on hosts that disallow hard links.
-        $output = @fopen($file,'xb');
-        ensure((bool)$output,'No se pudo crear el archivo privado de forma exclusiva');
-        $written = @fwrite($output,$contents)===strlen($contents) && @fflush($output);
-        fclose($output);
-        if (!$written) {
-            @unlink($file);
-            throw new MonisysConfigError('Escritura privada incompleta. Verificar espacio disponible');
+    ensure(in_array($command,['deploy','hold','check','provision','plan','migrate'],true)
+        && $argc===($command==='migrate' ? 5 : 4),'Revisar comando y argumentos');
+    ensure(chdir(dirname(__DIR__,2)),'Directorio de origen');
+    $errors = [];
+    $check = static function(string $label,callable $test) use (&$errors) {
+        try { return $test(); }
+        catch (Throwable $e) { $errors[] = $label.' — '.diagnostic($e); return null; }
+    };
+    $check('PHP',static function() {
+        $missing = array_filter(['mysqli','mysqlnd','curl','tokenizer','openssl','mbstring','session','ctype','gd','fileinfo'],
+            static fn($ext)=>!extension_loaded($ext));
+        ensure(PHP_VERSION_ID>=80200 && !$missing && function_exists('shell_exec') && function_exists('token_get_all')
+            && in_array('aes-256-gcm',openssl_get_cipher_methods(),true),'Revisar PHP 8.2+, shell_exec, AES-GCM y extensiones '.implode(', ',$missing));
+        echo 'CLI '.PHP_VERSION.PHP_EOL;
+    });
+    $sha = $check('Git','candidate_sha');
+    if ($sha) echo "Candidato $sha\n";
+    $files = $check('Inventario','manifest');
+    $check('Destino',static function() use ($root,$url,$argv) {
+        ensure($root && str_replace('\\','/',$root)===str_replace('\\','/',$argv[2]),'Usar ruta física absoluta del sitio');
+        validate_destination($root,$url);
+    });
+    echo monisys_config_override()!==null ? "MONISYS_CONFIG_FILE definida.\n" : "MONISYS_CONFIG_FILE ausente. Ruta institucional.\n";
+    $privateFile = $check('Configuración privada',static fn()=>monisys_config_path($root ?: null,$command==='provision'));
+    if ($privateFile) {
+        $dir = maintenance_dir($privateFile);
+        $check('Estado privado',static function() use ($dir) {
+            ensure($dir && is_writable(dirname($dir)) && !is_link($dir)
+                && (!file_exists($dir) || (is_dir($dir) && is_writable($dir))),'Directorio de mantenimiento inválido');
+            foreach (['state.json','next','deploy.lock','web.lock','workers.lock'] as $name) {
+                ensure(!is_link("$dir/$name") && (!file_exists("$dir/$name") || (is_file("$dir/$name")
+                    && is_readable("$dir/$name") && is_writable("$dir/$name"))),'Estado o bloqueo inseguro');
+            }
+        });
+        $source = $privateFile;
+        if ($command==='provision' || ($planning && !file_exists($privateFile))) {
+            $source = dirname($privateFile).'/.env.pending';
+            if (basename($privateFile)!=='.env' || file_exists($privateFile)) $errors[]='Ya existe configuración privada o destino distinto de .env. Se conserva.';
         }
-        ensure(@file_get_contents($pending)===$contents && @unlink($pending),
-            'Configuración instalada. Revisar la copia pendiente del directorio privado');
-        echo "Aprovisionamiento verificado.\n";
-        exit;
+        if (strtolower(pathinfo($source,PATHINFO_EXTENSION))==='json') echo "Configuración JSON transitoria.\n";
+        $config = $check('Archivo privado',static function() use ($source,&$contents) {
+            if (PHP_OS_FAMILY!=='Windows' && is_file($source)) {
+                $owner = function_exists('posix_geteuid') ? posix_geteuid() : fileowner(__FILE__);
+                ensure(fileowner($source)===$owner && fileowner(dirname($source))===$owner
+                    && (fileperms($source)&0777)===0600 && (fileperms(dirname($source))&0777)===0700,
+                    'Revisar propietario y permisos 0700/0600');
+            }
+            return monisys_read_config($source,$contents);
+        });
+        if (!$config) $errors[]='Revisar '.(monisys_config_override() ? 'la ruta explícita' : monisys_config_default()).' y el procedimiento de aprovisionamiento';
     }
-    if (strtolower(pathinfo($file, PATHINFO_EXTENSION)) === 'json') {
-        echo "Configuración JSON transitoria. Preparar el .env institucional antes de retirar el JSON.\n";
-    }
-    $config = monisys_read_config($file);
-    if ($command!=='hold') {
-        validate_database($config);
-        echo "Configuración y conexión verificadas.\n";
-    }
-    if ($command==='check') {
-        echo "Esquema verificado.\n";
-        exit;
-    }
-    chdir(dirname(__DIR__,2));
-    $files = manifest();
-    if (!is_dir($dir)) ensure(mkdir($dir,0700),'Directorio privado');
-    $deployment = lease('deploy',false);
-    $state = is_file("$dir/state.json") ? maintenance_state() : ['stage'=>'ready'];
-    ensure($command!=='hold' || $state['stage']==='ready','Ventana activa');
+    if ($errors) throw new RuntimeException(implode(PHP_EOL,$errors));
     $installed = is_file("$root/availability.php");
+    $state = is_dir($dir) ? maintenance_state() : ['stage'=>'ready'];
+    ensure(!is_dir($dir) || isset($state['start']),'Estado incompleto. Revisar respaldo privado');
+    ensure(in_array($state['stage'],['ready','database','recovery','drain','backup','copy','verify'],true),'Estado privado desconocido');
+    foreach (['candidate','published'] as $field) {
+        ensure(!isset($state[$field]) || preg_match('/^[0-9a-f]{40}$/D',$state[$field]),'Revisar SHA privado');
+    }
+    echo 'Estado '.$state['stage'].' · último SHA verificado '.($state['published'] ?? 'sin registro').PHP_EOL;
+    if (!$installed && !isset($state['candidate'])) {
+        ensure(!array_diff(scandir($root),['.','..','.well-known','cgi-bin','.htaccess','monisys-origin.txt']),
+            'Primera instalación requiere un destino exclusivo sin contenido ajeno');
+    }
+    ensure($command!=='hold' || $state['stage']==='ready','Ventana activa');
     ensure($installed || $command!=='hold','Instalar primero el control de mantenimiento');
     $changes = [];
     $pause = $command==='hold';
@@ -192,6 +311,10 @@ try {
             $check .= '/'.$part;
             ensure(!is_link($check),'Enlace en destino');
         }
+        ensure(!file_exists($path) || (is_file($path) && is_readable($path)),'Destino incompatible');
+        $parent = dirname($path);
+        while (!file_exists($parent)) $parent = dirname($parent);
+        ensure(is_dir($parent) && is_writable($parent),'Directorio de destino sin escritura');
         if (is_file($path) && hash_file('sha256',$path)===$hash) continue;
         if ($file==='.htaccess' && is_file($path)) {
             $rules = str_replace("\r\n","\n",file_get_contents($file));
@@ -206,6 +329,62 @@ try {
         $changes[] = $file;
         if (preg_match('~^(internal|ping|phpmailer)/~',$file)) $pause = true;
     }
+    echo 'Inventario '.count($files).' · cambios '.count($changes).PHP_EOL;
+    if ($installed) {
+        $probe = curl_init("$url/availability.php");
+        curl_setopt_array($probe,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>8]);
+        $observed = json_decode((string)curl_exec($probe),true);
+        ensure(curl_getinfo($probe,CURLINFO_RESPONSE_CODE)===($state['stage']==='ready' ? 200 : 503)
+            && ($observed['stage'] ?? '')===$state['stage'],'Sonda inicial y estado privado divergentes');
+    }
+    if ($command==='migrate') {
+        ensure((!$installed && !is_dir($dir)) || ($installed && $state['stage']==='database' && ($state['paused'] ?? false)),
+            'Requiere instalación inicial o ventana database');
+        $migrationLock = fopen($source,'rb');
+        ensure($migrationLock && flock($migrationLock,LOCK_EX|LOCK_NB),'Otra operación privada en curso');
+        if ($installed) {
+            $deployment = lease('deploy',false);
+            ensure(maintenance_state()===$state,'Ventana de BD modificada');
+        } else {
+            ensure(!is_dir($dir),'Cambio de instalación concurrente');
+        }
+        ensure($sha===candidate_sha() && stream_get_contents($migrationLock)===$contents,'Cambio concurrente');
+        validate_database($config,true,$argv[4]);
+        exit;
+    }
+    if ($command!=='hold') validate_database($config,$planning);
+    if ($planning) exit;
+    if ($command==='provision') {
+        $pending = $source;
+        $guard = fopen($source,'rb');
+        ensure($guard && flock($guard,LOCK_EX|LOCK_NB) && stream_get_contents($guard)===$contents,'Cambio concurrente de .env.pending');
+        // Exclusive creation also works on hosts that disallow hard links.
+        $output = @fopen($privateFile,'xb');
+        ensure((bool)$output,'No se pudo crear el archivo privado de forma exclusiva');
+        $written = @fwrite($output,$contents)===strlen($contents) && @fflush($output);
+        fclose($output);
+        if (!$written) {
+            @unlink($privateFile);
+            throw new MonisysConfigError('Escritura privada incompleta. Verificar espacio disponible');
+        }
+        fclose($guard);
+        ensure(@file_get_contents($pending)===$contents && @unlink($pending),
+            'Configuración instalada. Revisar la copia pendiente del directorio privado');
+        echo "Aprovisionamiento verificado.\n";
+        exit;
+    }
+    if ($command==='check') {
+        ensure($state['stage']==='ready' || $state['stage']==='database','Revisar recuperación antes de reintentar');
+        echo "Preflight correcto.\n";
+        exit;
+    }
+    $guard = fopen($privateFile,'rb');
+    ensure($guard && flock($guard,LOCK_SH|LOCK_NB),'Migración en curso');
+    if (!is_dir($dir)) ensure(mkdir($dir,0700),'Directorio privado');
+    $deployment = lease('deploy',false);
+    ensure($sha===candidate_sha() && @file_get_contents($privateFile)===$contents &&
+        (!is_file("$dir/state.json") || maintenance_state()===$state),'Cambio concurrente. Repetir preflight');
+    $state['candidate'] = $sha;
     $state['opened'] ??= time();
     $active = true;
     register_shutdown_function(function() use (&$active) {
@@ -240,21 +419,26 @@ try {
         unset($changes[$position]);
         array_unshift($changes,'internal/maintenance.php');
     }
+    // Keep an incomplete first installation retryable under the external traffic restriction.
+    if (!$installed && ($position=array_search('availability.php',$changes,true))!==false) {
+        unset($changes[$position]);
+        $changes[] = 'availability.php';
+    }
     foreach ($changes as $file) install_file($file,"$root/$file",true);
     save_stage('verify');
     validate_site($root,$url,$files);
+    ensure($sha===candidate_sha() && $contents===@file_get_contents($privateFile),'Cambió la revisión o configuración');
+    $beforeReopening = $state;
     if ($state['paused'] ?? false) {
         $state['gaps'][] = [$state['pauseStart'],time()];
         unset($state['paused'],$state['pauseStart']);
     }
-    save_stage('ready');
+    $state['published'] = $sha;
+    try { save_stage('ready'); }
+    catch (Throwable $error) { $state = $beforeReopening; throw $error; }
     $active = false;
+    echo "SHA verificado $sha\n";
 } catch (Throwable $error) {
-    fwrite(STDERR,"Publicación detenida: ".($error instanceof RuntimeException && !$error instanceof mysqli_sql_exception ? $error->getMessage() : 'validación').PHP_EOL);
-    if ($error instanceof MonisysConfigError && !$active) {
-        $location = monisys_config_override() !== null ? 'la ruta privada de MONISYS_CONFIG_FILE' : monisys_config_default();
-        $action = $command === 'provision' ? 'Validar .env.pending en el directorio privado' : 'Ejecutar check tras preparar .env';
-        fwrite(STDERR,"Revisar $location. $action según docs/operacion/PUBLICACION_CONTINUIDAD.md.\n");
-    }
+    fwrite(STDERR,"Publicación detenida: ".diagnostic($error).PHP_EOL);
     exit(1);
 }

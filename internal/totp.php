@@ -22,13 +22,13 @@ function totp_seal(string $secret, int $id): string
     return base64_encode($nonce . $tag . $cipher);
 }
 
-function totp_open(string $box, int $id): string
+function totp_open(string $box, int $id, ?string $key = null): string
 {
     $raw = base64_decode($box, true);
     if (!$raw || strlen($raw) !== 48) {
         throw new RuntimeException();
     }
-    $secret = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', totp_key(), OPENSSL_RAW_DATA,
+    $secret = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key ?? totp_key(), OPENSSL_RAW_DATA,
         substr($raw, 0, 12), substr($raw, 12, 16), "MoniSys:totp:$id");
     if ($secret === false) {
         throw new RuntimeException();

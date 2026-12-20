@@ -26,6 +26,16 @@ UTF-8 sin BOM, una asignación por línea y comentarios con `#` en líneas propi
 | `PANEL_MAIL_REGISTRATION_BCC` | Objeto JSON en una línea con direcciones y nombres. Usar `{}` para SMTP del panel cuando no haya copias ocultas. |
 | `PANEL_QA_SMTP_HOST`, `PANEL_QA_SMTP_PORT` | Solo con `PANEL_MAIL_METHOD=qa_smtp`, base ficticia `monisys_qa` en loopback y puerto aislado. |
 
+### Alta en WEB01
+
+[Orden de instalación, generación privada y comandos del propietario](PUBLICACION_CONTINUIDAD.md). Usar la plantilla como formato. En .env se conserva la parte derecha completa tras el primer signo igual. No hay comentarios al final, comillas simples de shell ni sustitución de variables. Evitar caracteres de control, espacios exteriores sin comillas, BOM, claves repetidas o variables no listadas. Los ejemplos de la plantilla son ficticios.
+
+- `PANEL_DB_HOST` es localhost si se confirmó el socket local o 127.0.0.1 por TCP. `PANEL_DB_PORT` es el decimal real de MariaDB (habitualmente 3306, el socket local puede ignorarlo). `PANEL_DB_NAME=esmultiservicios_monisys`. Username completo de cPanel, distinto de root. Escribir la contraseña en una cadena JSON de una línea. `#`, `$`, `=` y espacios interiores son literales. Usar `\"` para comilla doble y `\\` para una barra inversa. Ejemplo de sintaxis ficticio `"demo#= $\\ruta\"fin\""` (escapar las comillas internas). Verificar el valor en privado.
+- `PANEL_TOTP_KEY` usa Base64 estándar canónico de 32 bytes aleatorios, 44 caracteres incluidos el signo igual final y sin saltos. El procedimiento genera el valor dentro de la copia privada. El publicador comprueba decodificación estricta, longitud, recodificación y apertura de las inscripciones existentes. Recuperar la misma clave del respaldo si ya había cuentas. No regenerarla durante una actualización.
+- Monitor opcional con los cinco campos equivalentes, cuenta distinta y mismo host, puerto y esquema. Cada elemento de `MONITOR_TARGETS` lleva company y device enteros, host idéntico al inventario, type en HTTP, HTTPS, TCP, ICMP o TLS e ip IPv4 aprobada. Port entero, path y ca de texto cuando correspondan. Sin destinos autorizados dejar ese cron deshabilitado.
+- Con recuperación habilitada usar `PANEL_RECOVERY_BASE_URL=https://monisys.app`. Cada bloque SMTP usa host, puerto decimal, usuario y contraseña de texto, encryption tls o ssl, from_address válido y from_name de texto. El mapa registration_bcc asocia dirección a nombre. QA SMTP se excluye de producción. La validación de conexión de BD no autentica SMTP ni valida entregabilidad.
+- En transición JSON preservar la estructura, las claves y el estado privado. El .env institucional tiene prioridad al aparecer. Si había un override, alinear las tres ejecuciones antes del corte. En la misma carpeta .env y config.json comparten bloqueos. Para otra carpeta aplicar la [continuidad](../planificacion/CONTINUIDAD.md) con escritores detenidos. Conservar copia verificable hasta aceptar la transición.
+
 ### Métodos de correo
 
 Cada proceso elige explícitamente su método de correo. La plantilla institucional deja la selección comentada.
@@ -58,7 +68,7 @@ Apache 2.4.54 y FastCGI con PHP 8.5.13 se ejecutaron en un puerto temporal de `1
 | Selección de correo | Se configuraron en memoria ambos perfiles SMTP con datos ficticios. Graph seleccionado y método vacío devolvieron error con SMTP válido disponible. SMTP incompleto, JSON malformado y una configuración dentro del DocumentRoot también fueron rechazados. |
 | Sintaxis | `php -n -l` con PHP 8.5.13 pasó en 72 archivos PHP. |
 
-## Pendiente del DDL
+## Contexto histórico anterior al DDL
 
 Con la estructura sanitizada y MariaDB QA independiente se podrán comprobar el inicio de sesión con cuentas ficticias, roles y pertenencia a empresas, altas, ediciones, bajas, estados e historial. La comprobación de sesión de esta fase deja pendiente validar los permisos por rol y el aislamiento entre empresas con datos. La integración y las pruebas de transporte de correo quedan pendientes por separado.
 

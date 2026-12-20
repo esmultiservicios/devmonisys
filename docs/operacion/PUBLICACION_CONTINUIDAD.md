@@ -1,73 +1,199 @@
-# Mantenimiento Premium · Publicación y continuidad
+# MoniSys · Instalación, publicación y recuperación en WEB01
 
-## Antes de publicar
+**Bloqueado hasta aislar el dominio y acreditar la instalación.** Evidencia del propietario para `74efd417237191f26044623bbd59425dbe45fdc5` en AlmaLinux, cPanel/WHM, PHP CLI 8.2.37 NTS y MariaDB 10.11. El ejecutor usó la receta actual. Al faltar MONISYS_CONFIG_FILE buscó el .env convencional, que faltaba junto con .env.pending y config.json. Salió con 1 antes de copiar. El registro user_task_runner.log mostró fin y cola vacía pese a «queued». No tocar el ejecutor ni reenviar por el estado visual. Tampoco hay SHA activo acreditado. El diagnóstico anterior de JSON es histórico.
 
-1. En cPanel → Domains verificar que el Document Root de monisys.app sea **/home/esmultiservicios/public_html/monisys.app**. Esta ruta sigue pendiente de confirmación. Si difiere, corregir el argumento de .cpanel.yml y los comandos de esta guía antes del commit. Confirmar en Git Version Control que MONISYS - Staging usa /home/esmultiservicios/repositories/devmonisys, main y el origen correcto. Registrar Last Deployed SHA y fecha.
-2. PHP web y CLI 8.2 o superior deben compartir usuario y sistema de archivos local con flock. La ubicación convencional de .env funciona también con el entorno limpio de cPanel y cron. Revisar los overrides anteriores. Comprobar mysqli, curl, tokenizer, shell_exec para git ls-files, Git en PATH, HTTPS de retorno al propio dominio, certificados, espacio privado para respaldos y actualización de OPcache al reemplazar archivos. Excluir de caché el PHP y los 503.
-3. Revisar que .htaccess permita las reglas de acceso del proyecto. La receta conserva las directivas adicionales del servidor si ya contienen el bloque completo del proyecto. Ante una divergencia combinar las reglas en el servidor antes de reintentar. Excluir enlaces simbólicos del árbol de archivos administrados. Confirmar que los directorios internal, ping y phpmailer están protegidos por Apache.
-4. Mantener un respaldo restaurable de la versión pública completa, configuración externa y base antes del primer despliegue. Confirmar prerrequisitos 001 o esquema equivalente, 002–004 de acceso, 005 de Servicios y 006 de Alertas. Verificar las claves foráneas y el índice unico de incidentes. Confirmar cero reglas activas en el esquema habitual. Esta entrega no agrega SQL. El script comprueba columnas con SELECT LIMIT 0. Para cambios de esquema, seguir la ventana especial siguiente.
-5. **Primera instalación sobre una versión sin este mecanismo**. Programar un corte controlado desde el alojamiento, drenar tráfico y cron que escriban y dejar pasar las comprobaciones HTTP del servidor. La versión anterior carece de los bloqueos y de la pantalla. Mantener esa protección si falla el primer copiado. En las publicaciones siguientes el control ya instalado gestiona la ventana.
+Solo el propietario opera WEB01 tras autorizar la ventana. Detenerse ante cualquier diferencia, error o paso sin respaldo. Conservar resultados saneados con UTC, código y SHA. No compartir archivos de cuenta, volcados, salidas de configuración o secretos. [QA local](../qa/CONFIGURACION_PUBLICACION_QA.md) · [Configuración](CONFIGURACION_Y_ACCESO.md) · [Recuperación](../planificacion/CONTINUIDAD.md)
 
-## Aprovisionamiento inicial del propietario en WEB01
+## 1. Aislar el dominio antes de escribir en el sitio
 
-La tarea reportada terminó con código 1 antes de copiar archivos. La variable MONISYS_CONFIG_FILE estaba ausente y faltaba el archivo convencional de esa revisión, `/home/esmultiservicios/credentials/monisys/config.json`. El registro del ejecutor indica fin de tarea y cola vacía aunque la interfaz continuara mostrando queued.
+**Lectura, esmultiservicios, Terminal cPanel**. Guardar el inventario privado. Hoy monisys.app figura como parked_domain de esmultiservicios.com, ambos sobre /home/esmultiservicios/public_html. Mantener intactos el dominio principal, su raíz y el resto de la cuenta.
 
-Después de **Update from Remote** y antes de **Deploy HEAD Commit**, confirmar en Domains el DocumentRoot y en File Manager el propietario de la carpeta privada y el sitio. Confirmar que PHP web, PHP CLI y cron puedan leerla, incluido cualquier límite open_basedir. Usar un directorio 0700 y archivos 0600 fuera del DocumentRoot bajo la cuenta cPanel. Desde esa cuenta, verificar el binario que usará la tarea. La receta conserva `php` en PATH. Si Terminal y la tarea tienen entornos distintos, verificar el binario de la tarea con el administrador de WEB01.
+```bash
+id -un
+/usr/local/cpanel/bin/uapi --output=json DomainInfo list_domains
+/usr/local/cpanel/bin/uapi --output=json DomainInfo single_domain_data domain=esmultiservicios.com
+stat -c '%U:%G %a %n' "$HOME/credentials/monisys"
+```
 
-```sh
-cd /home/esmultiservicios/repositories/devmonisys
+**Lectura, administrador WHM/root**. Confirmar límite de dominios adicionales, propiedad, vhosts HTTP/HTTPS, alias y DocumentRoot. Comprobar si hay proxy, caché, exclusiones de AutoSSL o manejadores específicos.
+
+```bash
+/usr/local/cpanel/bin/whmapi1 domainuserdata domain=esmultiservicios.com
+/usr/local/cpanel/bin/whmapi1 domainuserdata domain=monisys.app
+apachectl -S
+apachectl -t
+```
+
+**Cambio de infraestructura con autorización y restauración ensayada**.
+
+1. En WHM → Backup Restoration confirmar un respaldo completo restaurable de la cuenta y la fecha. Obtener además copia externa de archivos, configuración privada, inclusiones de Apache, zona autoritativa y SSL/TLS. Inventariar en Zone Editor A, AAAA, CNAME, MX, TXT, SPF, DKIM, DMARC, CAA, TTL y DNSSEC si aplica. Registrar Email Routing, cuentas, cuotas, reenviadores, filtros, certificados y pruebas de web y correo de los sitios afectados. Coordinar DNS y correo si la zona es local. La retirada borra entradas DNS y del vhost y puede interrumpir el correo. Si no se puede proteger el servicio, detenerse y coordinar con el proveedor.
+2. cPanel → Domains → Manage de **monisys.app**. La raíz compartida impide cambiarla directamente. Solo tras el respaldo retirar exclusivamente el alias mediante Remove Domain. En Domains → Create a New Domain elegir dominio registrado, introducir monisys.app, desmarcar Share document root, elegir **public_html/monisys.app** relativo al home, comprobar la ruta resultante sin prefijo duplicado y el subdominio asociado libre, y confirmar. No borrar archivos ni zonas a mano. [Gestión del dominio](https://docs.cpanel.net/cpanel/domains/domains/manage-the-domain/) · [Alta independiente](https://docs.cpanel.net/cpanel/domains/domains/create-a-new-domain/)
+3. Conciliar inmediatamente la zona y correo con el inventario, verificar recepción y envío, SSL/TLS Status y AutoSSL de monisys.app y www. Repetir consultas en ambos dominios. Exigir addon_domains para monisys.app y documentroot exacto en single_domain_data. Comprobar HTTPS de la empresa y demás dominios. Revisar el subdominio generado y restringir cualquier acceso alternativo. Mantener el tráfico público y cron de MoniSys suspendidos por el alojamiento durante la primera copia, permitiendo las sondas desde WEB01.
+4. La nueva raíz es hija física de la corporativa. El administrador debe impedir servirla por el vhost padre, también mediante www y alias. Comprobar primero si ya está aislada. En EasyApache 4, si hace falta y tras revisar rutas existentes, añadir solo en los vhosts corporativos de esa cuenta una inclusión dedicada `monisys-isolation.conf` en `/etc/apache2/conf.d/userdata/{std,ssl}/2_4/esmultiservicios/esmultiservicios.com/` (un fichero en cada directorio, sin sobrescribir). Contenido para ese padre únicamente, previa validación del administrador.
+
+```apache
+<Directory "/home/esmultiservicios/public_html/monisys.app">
+    Require all denied
+</Directory>
+```
+
+**Cambio root** solo si se incorporó la inclusión y se autorizó la recarga. Si falla una comprobación, restaurar la inclusión anterior y regenerar antes de recargar. Validar de nuevo redirecciones HTTPS y configuración heredada. [Inclusiones por vhost](https://docs.cpanel.net/ea4/apache/modify-apache-virtual-hosts-with-include-files/)
+
+```bash
+/usr/local/cpanel/scripts/rebuildhttpdconf && apachectl -t && /usr/local/cpanel/scripts/restartsrv_httpd
+```
+
+**Recuperación del dominio.** Si no se consigue la separación, mantener bloqueada la publicación. Con WHM y bajo la misma autorización, restituir la asociación anterior de monisys.app como alias con Share document root, la zona, rutas de correo, certificados e inclusiones respaldadas. Antes de revertir el bloqueo del padre asegurar que la subcarpeta no exponga contenido de MoniSys. Repetir pruebas de todos los servicios afectados. Evitar restauraciones globales sobre cambios posteriores.
+
+## 2. Identidad y prerrequisitos de la cuenta
+
+El propietario revisa los cambios, ejecuta Commit → Push a origin/main → Update from Remote en **MONISYS - Staging** y compara el SHA completo antes de usar los comandos nuevos. No pulsar Deploy todavía. Desde aquí todos los comandos salvo indicación contraria son de **esmultiservicios** en una misma terminal Bash. Las variables siguientes solo abrevian rutas sin secretos.
+
+```bash
+cd /home/esmultiservicios/repositories/devmonisys || exit 1
+site=/home/esmultiservicios/public_html/monisys.app
+origin=https://monisys.app
+private=/home/esmultiservicios/credentials/monisys
+git status -sb
+git rev-parse HEAD
 command -v php
 php -v
 php -m
-install -d -m 0700 /home/esmultiservicios/credentials/monisys
+php -r 'echo ini_get("open_basedir"),PHP_EOL;'
+/usr/local/cpanel/bin/uapi --output=json DomainInfo single_domain_data domain=monisys.app
+realpath "$site"
+ls -la "$site"
+df -h "$site" "$private"
 ```
 
-Si ya existe `.env`, pasar a **check**. Si falta, copiar la plantilla ficticia a `.env.pending` y completar esa copia privada en File Manager. Confirmar el esquema y la cuenta autorizada, respaldar la base y verificar las migraciones 001–006 o su esquema equivalente. El publicador consulta columnas con SELECT LIMIT 0. El propietario verifica también restricciones, índices y permisos de escritura. [Contrato de variables](CONFIGURACION_Y_ACCESO.md)
+Comprobar main limpio, origen correcto, SHA idéntico al aprobado, Last Deployed SHA y fecha anteriores. Confirmar PHP de la tarea, Terminal, MultiPHP Manager y cron ≥ 8.2, mysqli con mysqlnd, cURL, OpenSSL AES-256-GCM, mbstring, ctype, session, gd y fileinfo. En CLI exigir además tokenizer, shell_exec, Git y UAPI. En WHM confirmar el usuario efectivo de PHP-FPM, ACL, sesión persistente, OPcache que reconozca reemplazos y open_basedir que permita sitio, sesiones y carpeta privada. Verificar PHP web independientemente. El CLI no acredita el pool. Comprobar cuota e inodos para temporales y copias, flock local, mod_rewrite, AllowOverride, salida HTTPS con CA válida, exclusión de caché de PHP, sonda, marcador y 503. Preservar directivas del hosting en .htaccess combinándolas con el bloque completo del proyecto si ya existe. El destino inicial admite .well-known, cgi-bin, .htaccess y el marcador. Revisar los contenidos y permisos antes de continuar.
 
-```sh
+**Alta única autorizada de marcador público**, solo tras confirmar el vhost y destino vacío de aplicación. Identifica los bytes servidos, no concede acceso. Conservarlo en las actualizaciones. Ante un fichero previo inspeccionarlo sin regenerarlo.
+
+```bash
+php -r '$d=$argv[1]; if(realpath($d)!=="/home/esmultiservicios/public_html/monisys.app" || is_link($d))exit(1); $f=$d."/monisys-origin.txt"; $h=fopen($f,"xb"); if(!$h || fwrite($h,bin2hex(random_bytes(32)))!==64 || !chmod($f,0644))exit(1);' "$site"
+curl -fsS "$origin/monisys-origin.txt" | cmp - "$site/monisys-origin.txt"
+curl -sS -o /dev/null -w '%{http_code}\n' https://esmultiservicios.com/monisys.app/monisys-origin.txt
+```
+
+Exigir 200 y coincidencia exacta en el dominio, 403 o 404 en la ruta del padre. Comprobar también www, alias y puertos 80/443 hasta el destino final. El publicador exige la ruta física, origen, dominio adicional, DocumentRoot UAPI, marcador HTTPS y rechazo en el padre. Si falta UAPI o diverge su salida, detener y revisar con WHM. No sustituir el control por redirecciones.
+
+## 3. Inspección, respaldo y cuenta de BD
+
+**Solo lectura** en cPanel → phpMyAdmin → esmultiservicios_monisys → SQL, con acceso autorizado. WEB01 mostró únicamente rols. La consulta vacía a mysql.db no basta para deducir permisos. Comprobar además en cPanel usuarios asociados y hacer revisar con el DBA concesiones globales, roles, tablas, vistas, eventos, rutinas y triggers. Revisar los valores de rols en privado.
+
+```sql
+SELECT DATABASE(), VERSION(), @@port, @@character_set_database, @@foreign_key_checks, @@unique_checks, @@check_constraint_checks;
+SHOW FULL TABLES;
+SHOW TRIGGERS;
+-- Solo si existe rols
+SHOW CREATE TABLE rols;
+SHOW INDEX FROM rols;
+SELECT rols_id,nombre FROM rols ORDER BY rols_id;
+```
+
+Exigir los tres controles a 1 y utf8mb4 predeterminado para 002 y 004. Si difiere, pedir al DBA un ajuste del valor por defecto en un clon y autorizarlo por separado tras comprobar el respaldo. No convertir datos existentes en bloque. Si rols tiene otras columnas revisar primero su definición. Se requiere InnoDB, utf8mb4_unicode_ci, rols_id INT UNSIGNED NOT NULL AUTO_INCREMENT PK, nombre VARCHAR(32) NOT NULL y UNIQUE uq_rols_nombre. Autorizar continuidad solo con tabla vacía o exactamente 1 superadmin, 2 admin, 3 reseller y 4 user. Conservar cualquier variante, obtener copia, ensayar conciliación en clon y requerir decisión del propietario. No ejecutar el SQL heredado o fixtures.
+
+**Antes de DDL** detener escritores. Primera instalación bajo el corte externo. Para actualizar un sitio protegido usar la ventana del apartado 6. Exportar estructura, datos y objetos del esquema exacto, conservar concesiones por separado y una copia privada fuera de WEB01. Requerir restauración de prueba sin errores en MariaDB 10.11 aislada y comparar SHOW CREATE, claves, filas, permisos y controles de la aplicación. Para el administrador autorizado de BD en WEB01, solo lectura en origen y creación de respaldo privado, con autenticación local administrada por WHM y sin poner la contraseña en el comando. Si el perfil de respaldo no está disponible, usar la exportación personalizada SQL equivalente del DBA.
+
+```bash
 umask 077
-cp -n internal/monisys.env.example /home/esmultiservicios/credentials/monisys/.env.pending
-chmod 0600 /home/esmultiservicios/credentials/monisys/.env.pending
+backup=$(mktemp -d /root/monisys-backup.XXXXXXXX) || exit 1
+mariadb-dump --single-transaction --quick --hex-blob --triggers --events --routines esmultiservicios_monisys > "$backup/base.sql" &&
+test -s "$backup/base.sql" && (cd "$backup" && sha256sum base.sql > base.sha256 && sha256sum -c base.sha256)
 ```
 
-Si hay un JSON en uso, respaldarlo y transcribir la configuración al formato nuevo conservando base, destinos, cuentas y **la misma clave TOTP**. Si se desconoce la clave de una instalación con TOTP activo, recuperarla del respaldo. Solo en una instalación nueva generar una clave de 32 bytes en Base64 con el gestor de secretos. Confirmar la lectura del archivo con todas las cuentas de servicio habilitadas.
+**Cambio por el propietario en [cPanel → Manage My Databases](https://docs.cpanel.net/cpanel/databases/manage-my-databases/)**. Confirmar la BD existente en Current Databases. En Add New User crear un usuario exclusivo con Password Generator y guardarlo en el gestor privado, o verificar un usuario exclusivo existente. Usar el nombre completo con prefijo mostrado. En Add User To Database elegir ese usuario y esmultiservicios_monisys → Add → seleccionar permisos → Make Changes. Revisar Privileged Users y confirmar permisos efectivos al conectar con esa cuenta. Nada global, root, GRANT OPTION ni ALL PRIVILEGES.
 
-Con `.env` y `config.json` en la misma carpeta se comparte el directorio de mantenimiento anterior. La versión anterior sigue usando su configuración durante drain. Mantener el JSON hasta verificar el cambio. Si hay un override explícito anterior, alinearlo en web, CLI y cron después de la validación. Si el JSON usaba un nombre o carpeta distintos, coordinar el cambio con los escritores detenidos y respaldar y trasladar el directorio de estado fuera de una ventana activa. Ver [Continuidad](../planificacion/CONTINUIDAD.md).
+| Cuenta | Permisos directos únicamente en esta BD |
+| --- | --- |
+| Panel, recuperación y ping/alertas.php | SELECT, INSERT, UPDATE, DELETE |
+| Durante la instalación autorizada | Añadir temporalmente CREATE para tablas y ALTER si queda 003. Si solo falta 006, añadir CREATE. Revocar al terminar, incluso ante fallo. Los índices se definen al crear las tablas. [Privilegios MariaDB](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant) |
+| Monitor separado, si se habilita | SELECT e INSERT para Servicios. Añadir UPDATE para estados de hosts. Comprobar por separado sus destinos y correo. |
 
-Ejecutar **provision** solo cuando falta `.env`, tras completar `.env.pending`. El comando valida la base y crea el archivo de forma exclusiva con permisos privados. Un segundo intento protege la configuración instalada. Tras el éxito retira la copia pendiente. Si se interrumpe la escritura, revisar ambos archivos en privado. Ejecutar **check** en toda instalación nueva o modificada.
+## 4. Preparar el archivo privado y consolidar SQL
 
-```sh
-php internal/db/publish.php provision /home/esmultiservicios/public_html/monisys.app https://monisys.app
-php internal/db/publish.php check /home/esmultiservicios/public_html/monisys.app https://monisys.app
+La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. No recrearla. Archivos de la cuenta 0600. El orden se debe a que plan y migrate pueden leer .env.pending antes de instalar .env, mientras que provision exige un esquema completo y privilegios habituales. [Contrato y transición JSON](CONFIGURACION_Y_ACCESO.md)
+
+**Escritura privada única para el caso confirmado de WEB01**, tras comprobar ausencia de instalación previa y de segundos factores que haya que recuperar. Genera la clave solo dentro de la copia, sin imprimirla. Si hay .env, usarlo y omitir provision. Si existe .env.pending, completar esa copia. Si había otro archivo, respaldarlo y conservar exactamente la clave TOTP y las cuentas en la transición.
+
+```bash
+umask 077
+php -r '
+$d="/home/esmultiservicios/credentials/monisys";
+if(realpath($d)!==$d || (fileperms($d)&0777)!==0700)exit(1);
+foreach([".env",".env.pending","config.json"] as $name)if(file_exists("$d/$name") || is_link("$d/$name"))exit(1);
+$s=file_get_contents("internal/monisys.env.example");
+$s=str_replace("PANEL_TOTP_KEY=\"\"","PANEL_TOTP_KEY=".base64_encode(random_bytes(32)),$s,$n);
+if($n!==1)exit(1);
+$h=fopen("$d/.env.pending","xb");
+if(!$h || fwrite($h,$s)!==strlen($s) || !fflush($h))exit(1);
+'
+stat -c '%U:%G %a %n' "$private/.env.pending"
 ```
 
-Si una terminal tiene un override anterior, usar la ruta institucional explícitamente para el aprovisionamiento inicial y check. La asignación rige solo para ese comando.
+En File Manager → Settings → Show Hidden Files, editar exclusivamente la copia privada. Usar el host local y puerto confirmados, nombre completo de BD y usuario y contraseña JSON. Conservar la clave generada en el respaldo privado. No pegar valores en terminal, mensajes, grabaciones o Git. Confirmar modo y propietario tras guardar. No habilitar monitor o correo sin sus datos completos.
 
-```sh
-MONISYS_CONFIG_FILE=/home/esmultiservicios/credentials/monisys/.env php internal/db/publish.php provision /home/esmultiservicios/public_html/monisys.app https://monisys.app
-MONISYS_CONFIG_FILE=/home/esmultiservicios/credentials/monisys/.env php internal/db/publish.php check /home/esmultiservicios/public_html/monisys.app https://monisys.app
+**Lectura** desde el clon. Confirmar que no existe un override inesperado en ningún proceso. Revisar el listado y la huella antes de conceder DDL.
+
+```bash
+php internal/db/publish.php plan "$site" "$origin"
 ```
 
-Esperar **Esquema verificado** y salida 0. El aviso de variable ausente identifica el uso de la ruta convencional. Un aviso de JSON transitorio indica que el cambio a .env aún no se ha completado. Si falla conexión, revisar servidor, base y permisos. Si se indica una tabla, revisar su estructura y permiso SELECT. Los fallos previos a drain conservan el estado y los archivos públicos. Con la ruta institucional operativa, publicar desde **Deploy HEAD Commit**.
+| Estado observado | Plan permitido |
+| --- | --- |
+| A · base vacía | 001 con cuatro roles → 002 recuperación → 003 sesión → 004 TOTP → 005 Servicios → 006 Alertas |
+| B · solo rols canónica | Omitir su creación. Insertar las cuatro semillas únicamente si está vacía. Completar 001 y continuar en orden |
+| C · prefijo íntegro | Solo el sufijo pendiente, en particular 005 antes de 006 |
+| D · 15 tablas verificadas | Ningún DDL. Omitir migrate y privilegios temporales |
 
-## Secuencia del propietario
+El publicador consolida en memoria los seis ficheros numerados de internal/db. Compara SHOW CREATE TABLE y las semillas antes de actuar y después de cada migración. No existe tabla de versiones en 001–006. No se inventan asientos. Conservar el log privado por SHA y etapa. Bloquear y revisar objetos ajenos, secuencias incompletas, nombres inesperados, semillas distintas y estructuras heredadas. No forzar IF NOT EXISTS, reimportar 001, repetir ALTER o usar DROP. SQL manual solo tras diseñar y ensayar una conciliación excepcional aprobada en clon.
 
-1. Revisar el diff de la entrega y comprobar el diff preparado. Para la corrección de 4673c38 utilizar el [inventario de configuración privada](../qa/CONFIGURACION_PUBLICACION_QA.md). Hacer Commit y Push a origin/main. Registrar el SHA completo.
-2. En el clon gestionado limpio ejecutar **Update from Remote**. Verificar que HEAD sea idéntico al SHA del push. Comprobar el destino y la receta en la raíz. Si procede una migración, seguir el apartado siguiente antes de continuar.
-3. Ejecutar **Deploy HEAD Commit**. La receta ejecuta PHP desde el clon. Verificar en la salida drain → backup → copy → verify → ready. En las siguientes publicaciones el proceso comprueba que la sonda del dominio observe drain antes de sobrescribir archivos. Espera las solicitudes en curso, respalda los archivos que cambiarán en backup-UTC-identificador junto al estado privado y sustituye cada archivo por renombrado. La copia se limita al inventario Git filtrado. No limpia archivos ajenos u obsoletos. El respaldo incremental contiene únicamente versiones anteriores de archivos reemplazados.
-4. La comprobación compara SHA-256, consulta la estructura de la base y valida por HTTP la sonda, portada, panel y JavaScript de disponibilidad durante el 503. Solo entonces se publica ready. Comprobar Last Deployed SHA y abrir /availability.php (200, stage ready). Probar Login, Servicios, Alertas, Reportes y cierre de sesión con la cuenta autorizada. Verificar cron en su próximo turno y confirmar que las reglas siguen desactivadas. Revisar los errores del alojamiento.
+**Solo con pendientes, respaldo restaurado en ensayo, ventana, DDL temporal y autorización concreta**. En Bash introducir la huella pública de 64 hexadecimales del plan revisado. El comando revalida el plan bajo bloqueo. El DDL puede confirmar parcialmente. Cualquier fallo exige detenerse y volver a inspeccionar. Si no hay pendientes, saltar este bloque.
 
-## Ventana para mantenimiento de BD
-
-Solo para una versión que ya tenga instalada la protección. Desde la terminal del propietario con el mismo entorno privado, ejecutar después de Update from Remote y antes de modificar la BD.
-
-```sh
-cd /home/esmultiservicios/repositories/devmonisys
-php internal/db/publish.php hold /home/esmultiservicios/public_html/monisys.app https://monisys.app
+```bash
+read -r -p 'SHA-256 del plan autorizado: ' plan_sha
+php internal/db/publish.php migrate "$site" "$origin" "$plan_sha"
 ```
 
-Esperar la confirmación database y el 503 de la sonda. Obtener el volcado consistente de estructura y datos del esquema exacto, guardar SHA-256 y comprobar restauración aislada. Aplicar solo las migraciones aprobadas pendientes por el mecanismo versionado y comprobarlas. Si el proceso queda incompleto, mantener la ventana. Una vez validado el esquema, **Deploy HEAD Commit** continúa y verifica el sitio. Evitar tareas de publicación simultáneas. La receta jamás importa SQL ni crea un volcado de BD.
+Retirar de inmediato CREATE y ALTER en Current Databases → Privileged Users → usuario → Make Changes. Confirmar salida 0 y esquema 001–006, FK de alerta_reglas a servicios, FK de incidentes a alerta_reglas, abierto generado e índice único compuesto unico. Las reglas permanecen desactivadas.
 
-## Continuidad y recuperación
+```sql
+SHOW CREATE TABLE servicio_lecturas;
+SHOW CREATE TABLE alerta_reglas;
+SHOW CREATE TABLE incidentes;
+SELECT COUNT(*) FROM alerta_reglas WHERE activa<>0;
+```
 
-Consultar [continuidad y recuperación](../planificacion/CONTINUIDAD.md) para gestionar pausas, incidentes y reintentos.
+**Aprovisionamiento único** si falta .env. Valida y crea de forma exclusiva, retira el pendiente tras éxito. Si se interrumpe, comparar ambos en privado y conservar copias antes de decidir. **Preflight de lectura** al terminar. Exigir código 0, Preflight correcto, inventario y SHA esperado. Un aviso de variable ausente es normal con la ruta convencional.
+
+```bash
+php internal/db/publish.php provision "$site" "$origin"
+php internal/db/publish.php check "$site" "$origin"
+```
+
+## 5. Deploy y aceptación
+
+**Solo el propietario** pulsa Deploy HEAD Commit tras todos los controles. La receta de .cpanel.yml ejecuta el publicador del clon. Durante deploy quedan excluidos el DDL, el aprovisionamiento y los volcados. Guarda candidate y conserva published hasta verificar los archivos, esquema y HTTP. Comprueba drain por el dominio ya instalado, espera bloqueos web y workers, respalda los ficheros reemplazados en backup-UTC-identificador y copia por renombrado. Verifica SHA-256, sonda, portada, panel y JS durante mantenimiento. El respaldo incremental no incluye ficheros nuevos o eliminados. Conservar copia integral anterior.
+
+Exigir salida 0, drain → backup → copy → verify → ready y SHA verificado igual al commit, HEAD y Last Deployed SHA. Si aparece queued, consultar log de tarea y su código final con WHM, no relanzar hasta conciliar. Comprobar como esmultiservicios en lectura.
+
+```bash
+git rev-parse HEAD
+php internal/db/publish.php check "$site" "$origin"
+curl -fsS "$origin/availability.php"
+curl -sS -o /dev/null -w '%{http_code}\n' "$origin/internal/runtime.php"
+```
+
+Esperar estado ready, último SHA verificado correcto, cero cambios de inventario y cero reglas activas. HTTP 200 para sonda, portada y recursos y 403 para internos, ping y phpmailer. Verificar login, Mi perfil, TOTP, permisos, Servicios, Alertas, Reportes, cierre de sesión y siguiente turno de cron sin duplicar tareas. El esquema nuevo solo crea roles. Para una instalación vacía acordar con el propietario el alta de la primera empresa por Registro (admin ID de rol 2, prueba de siete días), sin cuentas ficticias ni promoción automática. Validar destinos, recuperación y SMTP antes de habilitarlos. Confirmar sitio corporativo, correo y demás dominios antes de retirar el corte externo.
+
+## 6. Publicaciones posteriores y fallo
+
+**Commit → Push a origin/main → Update from Remote → comprobar HEAD → Deploy HEAD Commit → verificación del apartado 5.** Sin credenciales nuevas ni reinstalación. Si una revisión exige DDL, tras Update revisar plan y, solo con la protección ya instalada, ejecutar como esmultiservicios antes del respaldo y del cambio.
+
+```bash
+php internal/db/publish.php hold "$site" "$origin"
+curl -i "$origin/availability.php"
+```
+
+Exigir database, 503 y Retry-After. Respaldar con escritores detenidos, repetir plan, migrar con autorización y validar tras retirar DDL. Deploy HEAD Commit reabre. Si falla antes de drain, corregir sin tocar el destino. Ante recovery o interrupción mantener el cierre, comprobar causa y estado, conservar copia del fallo y reintentar únicamente con autorización. En la primera instalación conservar el corte externo. Para código volver a una revisión compatible por el flujo del propietario. Para datos restaurar el respaldo verificado en aislamiento y conciliar escrituras antes de sustituir una base. Nunca borrar state.json para reabrir. [Continuidad](../planificacion/CONTINUIDAD.md)
