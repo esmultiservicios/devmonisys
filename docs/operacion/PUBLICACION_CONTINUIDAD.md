@@ -56,22 +56,23 @@ origin=https://monisys.app
 private=/home/esmultiservicios/credentials/monisys
 git status -sb
 git rev-parse HEAD
-command -v php
-php -v
-php -m
-php -r 'echo ini_get("open_basedir"),PHP_EOL;'
+monisys_php=/opt/cpanel/ea-php85/root/usr/bin/php
+test -x "$monisys_php" || exit 1
+"$monisys_php" -v
+"$monisys_php" -m
+"$monisys_php" -r 'echo ini_get("open_basedir"),PHP_EOL;'
 /usr/local/cpanel/bin/uapi --output=json DomainInfo single_domain_data domain=monisys.app
 realpath "$site"
 ls -la "$site"
 df -h "$site" "$private"
 ```
 
-Comprobar main limpio, origen correcto, SHA idéntico al aprobado, Last Deployed SHA y fecha anteriores. Confirmar PHP de la tarea, Terminal, MultiPHP Manager y cron ≥ 8.2, mysqli con mysqlnd, cURL, OpenSSL AES-256-GCM, mbstring, ctype, session, gd y fileinfo. En CLI exigir además tokenizer, shell_exec, Git y UAPI. En WHM confirmar el usuario efectivo de PHP-FPM, ACL, sesión persistente, OPcache que reconozca reemplazos y open_basedir que permita sitio, sesiones y carpeta privada. Verificar PHP web independientemente. El CLI no acredita el pool. Comprobar cuota e inodos para temporales y copias, flock local, mod_rewrite, AllowOverride, salida HTTPS con CA válida, exclusión de caché de PHP, sonda, marcador y 503. Preservar directivas del hosting en .htaccess combinándolas con el bloque completo del proyecto si ya existe. El destino inicial admite .well-known, cgi-bin, .htaccess y el marcador. Revisar los contenidos y permisos antes de continuar.
+Comprobar main limpio, origen correcto, SHA idéntico al aprobado, Last Deployed SHA y fecha anteriores. En WEB01 MultiPHP Manager figura con ea-php85 y el binario de la cuenta reportó PHP 8.5.14. El php del PATH de Staging reportó 8.2.37 sin fileinfo y el preflight lo rechazó. Usar el binario explícito en Terminal y en la receta. En una terminal nueva repetir las variables del bloque anterior. Verificar mysqli con mysqlnd, cURL, OpenSSL AES-256-GCM, mbstring, ctype, session, gd y fileinfo. En CLI exigir además tokenizer, shell_exec, Git y UAPI. En WHM confirmar el usuario efectivo de PHP-FPM, ACL, sesión persistente, OPcache que reconozca reemplazos y open_basedir que permita sitio, sesiones y carpeta privada. Verificar PHP web independientemente. El CLI no acredita el pool. Comprobar cuota e inodos para temporales y copias, flock local, mod_rewrite, AllowOverride, salida HTTPS con CA válida, exclusión de caché de PHP, sonda, marcador y 503. Preservar directivas del hosting en .htaccess combinándolas con el bloque completo del proyecto si ya existe. El destino inicial admite .well-known, cgi-bin, .htaccess y el marcador. Revisar los contenidos y permisos antes de continuar.
 
 **Alta única autorizada de marcador público**, solo tras confirmar el vhost y destino vacío de aplicación. Identifica los bytes servidos, no concede acceso. Conservarlo en las actualizaciones. Ante un fichero previo inspeccionarlo sin regenerarlo.
 
 ```bash
-php -r '$d=$argv[1]; if(realpath($d)!=="/home/esmultiservicios/public_html/monisys.app" || is_link($d))exit(1); $f=$d."/monisys-origin.txt"; $h=fopen($f,"xb"); if(!$h || fwrite($h,bin2hex(random_bytes(32)))!==64 || !chmod($f,0644))exit(1);' "$site"
+"$monisys_php" -r '$d=$argv[1]; if(realpath($d)!=="/home/esmultiservicios/public_html/monisys.app" || is_link($d))exit(1); $f=$d."/monisys-origin.txt"; $h=fopen($f,"xb"); if(!$h || fwrite($h,bin2hex(random_bytes(32)))!==64 || !chmod($f,0644))exit(1);' "$site"
 curl -fsS "$origin/monisys-origin.txt" | cmp - "$site/monisys-origin.txt"
 curl -sS -o /dev/null -w '%{http_code}\n' https://esmultiservicios.com/monisys.app/monisys-origin.txt
 ```
@@ -119,7 +120,7 @@ La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. No recrearla.
 
 ```bash
 umask 077
-php -r '
+"$monisys_php" -r '
 $d="/home/esmultiservicios/credentials/monisys";
 if(realpath($d)!==$d || (fileperms($d)&0777)!==0700)exit(1);
 foreach([".env",".env.pending","config.json"] as $name)if(file_exists("$d/$name") || is_link("$d/$name"))exit(1);
@@ -137,7 +138,7 @@ En File Manager → Settings → Show Hidden Files, editar exclusivamente la cop
 **Lectura** desde el clon. Confirmar que no existe un override inesperado en ningún proceso. Revisar el listado y la huella antes de conceder DDL.
 
 ```bash
-php internal/db/publish.php plan "$site" "$origin"
+"$monisys_php" internal/db/publish.php plan "$site" "$origin"
 ```
 
 | Estado observado | Plan permitido |
@@ -153,7 +154,7 @@ El publicador consolida en memoria los seis ficheros numerados de internal/db. C
 
 ```bash
 read -r -p 'SHA-256 del plan autorizado: ' plan_sha
-php internal/db/publish.php migrate "$site" "$origin" "$plan_sha"
+"$monisys_php" internal/db/publish.php migrate "$site" "$origin" "$plan_sha"
 ```
 
 Retirar de inmediato CREATE y ALTER en Current Databases → Privileged Users → usuario → Make Changes. Confirmar salida 0 y esquema 001–006, FK de alerta_reglas a servicios, FK de incidentes a alerta_reglas, abierto generado e índice único compuesto unico. Las reglas permanecen desactivadas.
@@ -168,11 +169,28 @@ SELECT COUNT(*) FROM alerta_reglas WHERE activa<>0;
 **Aprovisionamiento único** si falta .env. Valida y crea de forma exclusiva, retira el pendiente tras éxito. Si se interrumpe, comparar ambos en privado y conservar copias antes de decidir. **Preflight de lectura** al terminar. Exigir código 0, Preflight correcto, inventario y SHA esperado. Un aviso de variable ausente es normal con la ruta convencional.
 
 ```bash
-php internal/db/publish.php provision "$site" "$origin"
-php internal/db/publish.php check "$site" "$origin"
+"$monisys_php" internal/db/publish.php provision "$site" "$origin"
+"$monisys_php" internal/db/publish.php check "$site" "$origin"
 ```
 
 ## 5. Deploy y aceptación
+
+**Archivo de configuración .cpanel.yml.** El siguiente YAML describe la receta versionada que ejecuta cPanel. Los bloques Bash de esta guía se ejecutan en Terminal como esmultiservicios.
+
+```yaml
+---
+deployment:
+  tasks:
+    - /opt/cpanel/ea-php85/root/usr/bin/php internal/db/publish.php deploy /home/esmultiservicios/public_html/monisys.app https://monisys.app
+```
+
+En **cPanel → Cron Jobs**, editar únicamente el campo Command de las tareas de MoniSys que ya estén autorizadas. Conservar rutas, argumentos, horarios y redirecciones. Usar la ruta absoluta del binario, ya que cron tiene su propio entorno. Por ejemplo, para Servicios desde el árbol publicado, el comando base es:
+
+```text
+/opt/cpanel/ea-php85/root/usr/bin/php /home/esmultiservicios/public_html/monisys.app/ping/setStatus.php --servicios
+```
+
+Aplicar el mismo prefijo a las tareas habilitadas de hosts, Alertas y recuperación. Mantenerlas suspendidas hasta autorizar la reapertura de la primera instalación. En Laragon usar el ejecutable local de PHP. El preflight conserva su mínimo de PHP 8.2 y comprueba las extensiones disponibles.
 
 **Solo el propietario** pulsa Deploy HEAD Commit tras todos los controles. La receta de .cpanel.yml ejecuta el publicador del clon. Durante deploy quedan excluidos el DDL, el aprovisionamiento y los volcados. Guarda candidate y conserva published hasta verificar los archivos, esquema y HTTP. Comprueba drain por el dominio ya instalado, espera bloqueos web y workers, respalda los ficheros reemplazados en backup-UTC-identificador y copia por renombrado. Verifica SHA-256, sonda, portada, panel y JS durante mantenimiento. El respaldo incremental no incluye ficheros nuevos o eliminados. Conservar copia integral anterior.
 
@@ -180,7 +198,7 @@ Exigir salida 0, drain → backup → copy → verify → ready y SHA verificado
 
 ```bash
 git rev-parse HEAD
-php internal/db/publish.php check "$site" "$origin"
+"$monisys_php" internal/db/publish.php check "$site" "$origin"
 curl -fsS "$origin/availability.php"
 curl -sS -o /dev/null -w '%{http_code}\n' "$origin/internal/runtime.php"
 ```
@@ -192,7 +210,7 @@ Esperar estado ready, último SHA verificado correcto, cero cambios de inventari
 **Commit → Push a origin/main → Update from Remote → comprobar HEAD → Deploy HEAD Commit → verificación del apartado 5.** Sin credenciales nuevas ni reinstalación. Si una revisión exige DDL, tras Update revisar plan y, solo con la protección ya instalada, ejecutar como esmultiservicios antes del respaldo y del cambio.
 
 ```bash
-php internal/db/publish.php hold "$site" "$origin"
+"$monisys_php" internal/db/publish.php hold "$site" "$origin"
 curl -i "$origin/availability.php"
 ```
 

@@ -2,4 +2,4 @@
 deployment:
   tasks:
     # Confirmar Document Root en Domains antes de la primera instalación.
-    - php internal/db/publish.php deploy /home/esmultiservicios/public_html/monisys.app https://monisys.app
+    - /opt/cpanel/ea-php85/root/usr/bin/php internal/db/publish.php deploy /home/esmultiservicios/public_html/monisys.app https://monisys.app
