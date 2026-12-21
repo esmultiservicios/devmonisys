@@ -62,6 +62,7 @@ function monisys_parse_env(string $raw): array
 {
     $schema = [
         'PANEL_TOTP_KEY'=>['panel','totp_key'],
+        'PANEL_DB_PRIVILEGE_MODE'=>['panel','privilege_mode'],
         'PANEL_RECOVERY_BASE_URL'=>['panel','recovery','base_url'],
         'PANEL_MAIL_REGISTRATION_BCC'=>['panel','mail','registration_bcc'],
         'PANEL_QA_SMTP_HOST'=>['panel','mail','qa_smtp','host'],
@@ -142,6 +143,26 @@ function monisys_read_config(string $file, ?string &$contents = null): array
     return $config;
 }
 
+function monisys_panel_privilege_mode(array $config): string
+{
+    $panel = $config['panel'] ?? [];
+    $mode = array_key_exists('privilege_mode', $panel) ? $panel['privilege_mode'] : 'strict';
+    if (!in_array($mode, ['strict', 'institutional_shared'], true)) {
+        throw new MonisysConfigError('PANEL_DB_PRIVILEGE_MODE inválido');
+    }
+    return $mode;
+}
+
+function monisys_panel_database_matches(array $database, bool $production): bool
+{
+    $name = $database['name'] ?? '';
+    return is_string($name)
+        && strtolower((string)($database['username'] ?? '')) !== 'root'
+        && in_array($database['host'] ?? '', $production ? ['localhost','127.0.0.1'] : ['127.0.0.1'], true)
+        && ($production ? $name === 'esmultiservicios_monisys'
+            : preg_match('/^monisys_qa(?:_[a-z0-9]+)?$/D', $name) && ($database['port'] ?? 3306) !== 3306);
+}
+
 function monisys_connect(array $config, string $process): mysqli
 {
     $db = $config[$process]['database'] ?? null;
@@ -151,6 +172,22 @@ function monisys_connect(array $config, string $process): mysqli
     }
     foreach (['host','name','username','password'] as $key) {
         if (!is_string($db[$key] ?? null) || trim($db[$key]) === '') throw new MonisysConfigError($invalid);
+    }
+    if (monisys_panel_privilege_mode($config) === 'institutional_shared') {
+        if (!monisys_panel_database_matches($db, PHP_OS_FAMILY !== 'Windows')) {
+            throw new MonisysConfigError('Revisar identidad de la base institucional o QA');
+        }
+        if ($process === 'monitor') {
+            $panel = $config['panel']['database'] ?? [];
+            foreach (['host','port','name'] as $field) {
+                if ($db[$field] !== ($panel[$field] ?? null)) {
+                    throw new MonisysConfigError('Destino de monitor incompatible');
+                }
+            }
+            if ($db['username'] === ($panel['username'] ?? null)) {
+                throw new MonisysConfigError('Usar cuenta exclusiva de monitor');
+            }
+        }
     }
     try {
         $connection = @new mysqli($db['host'], $db['username'], $db['password'], $db['name'], $db['port']);

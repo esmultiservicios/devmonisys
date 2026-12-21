@@ -1,55 +1,87 @@
 # MoniSys · Instalación, publicación y recuperación en WEB01
 
-**WEB01 pendiente de primera publicación.** Sobre `d0a3d99` el propietario confirmó addon_domain, DocumentRoot independiente, PHP web y CLI 8.5.14, marcador HTTPS y rechazo 404 desde el sitio corporativo. Existe `.env.pending` con modo 0600, conexión informada y TOTP generado. La base conserva `rols` canónica. El deployment terminó en código 1 antes de copiar porque aún faltaba el `.env` definitivo. El plan sí tomó `.env.pending` y se detuvo al validar `error_log` en el bloque MultiPHP. Para decidir si el intento terminó, usar el código y la salida de la tarea de cPanel. El rótulo «in progress» puede persistir tras su finalización.
+**WEB01 pendiente de primera publicación.** Sobre `7bdcfd9` el plan acreditó el dominio, PHP 8.5.14, marcador, MultiPHP e inventario de 185 archivos. La base contiene `rols` canónica con cuatro filas. El bloqueo fue la política estricta ante las concesiones de esquema de la cuenta institucional compartida. Existe `.env.pending` y el respaldo `/root/monisys-backup.VO1UgOcT` con SHA-256 comprobado. Falta acreditar su restauración aislada.
 
 Solo el propietario opera WEB01 tras autorizar la ventana. Detenerse ante cualquier diferencia, error o paso sin respaldo. Conservar resultados saneados con UTC, código y SHA. No compartir archivos de cuenta, volcados, salidas de configuración o secretos. [QA local](../qa/CONFIGURACION_PUBLICACION_QA.md) · [Configuración](CONFIGURACION_Y_ACCESO.md) · [Recuperación](../planificacion/CONTINUIDAD.md)
 
 ## Finalizar WEB01 desde el estado actual
 
-1. El propietario revisa la entrega y ejecuta **Commit → Push → Update from Remote**. En cPanel se mantiene el corte inicial. Confirmar que Staging muestra el SHA aprobado. El dominio, PHP, marcador, carpeta privada, `.env.pending` y TOTP ya están preparados.
-2. Conservar el respaldo `destino-inicial.KGDK2VoQ`. Si requiere recuperar una opción operativa, consultarla en el respaldo y configurarla solo para monisys.app mediante [MultiPHP INI Editor](#recuperar-la-configuración-respaldada-de-web01). Dejar `index.html` archivado.
-3. Confirmar en cPanel y con el DBA que la cuenta de BD, incluida la indicada `esmultiservicios_root`, sea exclusiva y con los privilegios de [la tabla de permisos](#3-inspección-respaldo-y-cuenta-de-bd). Si es compartida, asignar una exclusiva y actualizar la conexión en `.env.pending` conservando el TOTP. Antes de autorizar DDL, respaldar la BD y verificar la restauración en un clon aislado.
-
-**Terminal cPanel como esmultiservicios**. Establecer las rutas y verificar el SHA. `plan` usa `.env.pending` mientras falte `.env`. Exigir salida 0 y revisar la huella y la secuencia, incluidos el resto de 001 y la dependencia 005 → 006.
+1. El propietario revisa la entrega, hace **Commit → Push → Update from Remote** y conserva el corte inicial. El dominio, PHP, marcador, configuración MultiPHP y TOTP ya fueron preparados. El respaldo de los archivos del hosting solo se consulta si cPanel necesita recuperar un ajuste legítimo. [Recuperación de configuración](#recuperar-la-configuración-respaldada-de-web01)
+2. El DBA confirma que la cuenta institucional existente tiene permisos directos de `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER` sobre `esmultiservicios_monisys`. Se conservan las concesiones existentes. Revisar en el entorno privado que la cuenta carezca de permisos administrativos globales, delegación y roles. Incluir concesiones de rutina y proxy en la revisión del DBA. Usar metadatos de privilegios y evitar consultar o exportar hashes de autenticación. Verificar el respaldo en [la restauración indicada abajo](#restaurar-el-respaldo-existente-en-aislamiento) antes de autorizar DDL.
+3. En el editor privado de cPanel, agregar exactamente una vez a `/home/esmultiservicios/credentials/monisys/.env.pending` la opción `PANEL_DB_PRIVILEGE_MODE=institutional_shared`. Conservar la conexión, la clave TOTP y el modo 0600. Esta autorización es específica del panel. El usuario compartido conserva acceso a los otros esquemas y los controles del publicador no aportan el aislamiento de una cuenta de MariaDB dedicada. El modo predeterminado sigue siendo `strict`. [Contrato de la variable](CONFIGURACION_Y_ACCESO.md)
+4. En **Terminal de cPanel como esmultiservicios**, ejecutar el bloque completo después de verificar el respaldo restaurado. El plan debe pasar antes de que aparezca una solicitud de autorización. Revisar los cambios impresos, que deben completar 001 conservando `rols` y continuar hasta 006. La huella se obtiene del plan y queda ligada al SHA, destino, cuenta autenticada y perfil. Una respuesta distinta de `MIGRAR` cancela ese bloque.
 
 ```bash
 (
   set -euo pipefail
   cd /home/esmultiservicios/repositories/devmonisys
-  read -r -p 'SHA aprobado del candidato: ' approved_sha
+  read -r -p 'SHA aprobado en Staging: ' approved_sha
   test "$(git rev-parse HEAD)" = "$approved_sha"
-  monisys_php=/opt/cpanel/ea-php85/root/usr/bin/php
+  unset MONISYS_CONFIG_FILE
+  bin=/opt/cpanel/ea-php85/root/usr/bin/php
   site=/home/esmultiservicios/public_html/monisys.app
-  "$monisys_php" internal/db/publish.php plan "$site" https://monisys.app
+  origin=https://monisys.app
+  private=/home/esmultiservicios/credentials/monisys
+  plan=$("$bin" internal/db/publish.php plan "$site" "$origin")
+  printf '%s\n' "$plan"
+  plan_sha=$(printf '%s\n' "$plan" | awk '/^Plan SHA-256 / {print $3}')
+  if [[ -n "$plan_sha" ]]; then
+    [[ "$plan_sha" =~ ^[0-9a-f]{64}$ ]]
+    read -r -p 'Respaldo restaurado y plan revisado. Escribe MIGRAR para autorizar: ' decision
+    [[ "$decision" == MIGRAR ]]
+    "$bin" internal/db/publish.php migrate "$site" "$origin" "$plan_sha"
+  else
+    printf '%s\n' "$plan" | grep -Fxq 'Esquema verificado 001–006. Reglas desactivadas.'
+  fi
+  if [[ ! -e "$private/.env" && ! -L "$private/.env" ]]; then
+    "$bin" internal/db/publish.php provision "$site" "$origin"
+  fi
+  "$bin" internal/db/publish.php check "$site" "$origin"
 )
 ```
 
-**DDL autorizado y respaldo verificado**. Conceder CREATE y ALTER temporalmente solo sobre la base de MoniSys. Ejecutar `migrate` con la huella revisada, de nuevo desde Terminal como esmultiservicios. Retirar los privilegios temporales aunque falle. Si falla, detenerse y conciliar el esquema antes de aprovisionar.
+5. Tras `Preflight correcto`, el propietario pulsa **Deploy HEAD Commit**. Exigir salida 0, estado `ready`, SHA publicado idéntico a Staging y [verificación funcional](#5-deploy-y-aceptación). Si falla, conservar el corte. Corregir la causa y repetir desde plan. Si falló DDL, verificar el estado con el DBA antes de reintentar. Las reglas habituales permanecen desactivadas.
+
+### Restaurar el respaldo existente en aislamiento
+
+**Administrador de WEB01, solo lectura.** Comprobar de nuevo el archivo aprobado y trasladar `base.sql` y `base.sha256` por el canal privado al administrador de la instancia aislada. Conservar el original. El respaldo puede contener datos institucionales.
 
 ```bash
 (
   set -euo pipefail
-  cd /home/esmultiservicios/repositories/devmonisys
-  read -r -p 'SHA-256 del plan autorizado: ' plan_sha
-  /opt/cpanel/ea-php85/root/usr/bin/php internal/db/publish.php migrate \
-    /home/esmultiservicios/public_html/monisys.app https://monisys.app "$plan_sha"
+  cd /root/monisys-backup.VO1UgOcT
+  test -s base.sql
+  sha256sum -c base.sha256
 )
 ```
 
-**Tras retirar los permisos temporales**, ejecutar el aprovisionamiento único y el preflight. Si la instalación ya tiene un `.env` aprobado, omitir `provision`.
+**Solo en un servidor MariaDB 10.11 aislado de WEB01.** El DBA prepara el esquema vacío `monisys_restore_qa` y una cuenta limitada a ese esquema. Preparar un archivo de opciones del cliente 0600 con su conexión aislada, fuera de la raíz web. Informar el directorio privado de la copia y el archivo de opciones de QA al ejecutar el bloque. La prueba contrasta el directorio de datos y puerto de la instancia QA con los valores confirmados por el DBA, evita importar en una base poblada y verifica que solo se recuperó `rols` con sus cuatro filas. Comparar la definición impresa con [la canónica](../../internal/db/001_monisys.sql) antes de autorizar DDL en WEB01.
 
 ```bash
 (
   set -euo pipefail
-  cd /home/esmultiservicios/repositories/devmonisys
-  monisys_php=/opt/cpanel/ea-php85/root/usr/bin/php
-  site=/home/esmultiservicios/public_html/monisys.app
-  "$monisys_php" internal/db/publish.php provision "$site" https://monisys.app
-  "$monisys_php" internal/db/publish.php check "$site" https://monisys.app
+  read -r -p 'Directorio privado de la copia en el servidor QA: ' backup_qa
+  read -r -p 'Ruta del archivo de opciones del cliente QA: ' client_qa
+  read -r -p 'Datadir exacto confirmado de la instancia QA: ' datadir_qa
+  read -r -p 'Puerto confirmado de la instancia QA: ' port_qa
+  [[ "$port_qa" =~ ^[0-9]+$ ]]
+  cd "$backup_qa"
+  sha256sum -c base.sha256
+  test -s base.sql
+  qa=(mariadb "--defaults-file=$client_qa" --protocol=TCP --host=127.0.0.1 "--port=$port_qa" --batch --skip-column-names monisys_restore_qa)
+  test "$("${qa[@]}" -e 'SELECT @@datadir')" = "$datadir_qa"
+  test "$("${qa[@]}" -e 'SELECT DATABASE()')" = monisys_restore_qa
+  [[ "$("${qa[@]}" -e 'SELECT VERSION()')" == 10.11.*MariaDB* ]]
+  test -z "$("${qa[@]}" -e 'SHOW FULL TABLES')"
+  "${qa[@]}" < base.sql
+  test "$("${qa[@]}" -e 'SHOW TABLES')" = rols
+  expected=$(printf '1\tsuperadmin\n2\tadmin\n3\treseller\n4\tuser')
+  test "$("${qa[@]}" -e 'SELECT rols_id,nombre FROM rols ORDER BY rols_id')" = "$expected"
+  "${qa[@]}" -e 'SHOW CREATE TABLE rols'
 )
 ```
 
-Con `Preflight correcto`, el propietario ejecuta **Deploy HEAD Commit**. Esperar salida 0, estado ready, SHA verificado idéntico a Staging y comprobaciones HTTP y funcionales del [apartado de aceptación](#5-deploy-y-aceptación). Mantener desactivadas las reglas habituales. Los apartados siguientes amplían cada operación y conservan el procedimiento para recuperación o una instalación desde cero.
+Si la restauración quedó incompleta, desechar ese ensayo por el procedimiento del DBA de QA y repetir con un esquema vacío. Mantener WEB01 bajo el corte hasta verificar la restauración y el despliegue.
 
 ## 1. Aislar el dominio antes de escribir en el sitio
 
@@ -184,17 +216,17 @@ mariadb-dump --single-transaction --quick --hex-blob --triggers --events --routi
 test -s "$backup/base.sql" && (cd "$backup" && sha256sum base.sql > base.sha256 && sha256sum -c base.sha256)
 ```
 
-**Cambio por el propietario en [cPanel → Manage My Databases](https://docs.cpanel.net/cpanel/databases/manage-my-databases/)**. Confirmar la BD existente en Current Databases. En Add New User crear un usuario exclusivo con Password Generator y guardarlo en el gestor privado, o verificar un usuario exclusivo existente. Usar el nombre completo con prefijo mostrado. En Add User To Database elegir ese usuario y esmultiservicios_monisys → Add → seleccionar permisos → Make Changes. Revisar Privileged Users y confirmar permisos efectivos al conectar con esa cuenta. Nada global, root, GRANT OPTION ni ALL PRIVILEGES.
+**Cambio por el propietario en [cPanel → Manage My Databases](https://docs.cpanel.net/cpanel/databases/manage-my-databases/)**. Confirmar la BD existente en Current Databases. En Add New User crear un usuario exclusivo con Password Generator y guardarlo en el gestor privado, o verificar un usuario exclusivo existente. Usar el nombre completo con prefijo mostrado. En Add User To Database elegir ese usuario y esmultiservicios_monisys → Add → seleccionar permisos → Make Changes. Revisar Privileged Users y confirmar permisos efectivos al conectar con esa cuenta. En modo estricto, asignar únicamente las concesiones de la tabla. En modo institucional, conservar las concesiones existentes de esquema. Ambos perfiles rechazan privilegios globales administrativos y delegación sobre el esquema seleccionado.
 
 | Cuenta | Permisos directos únicamente en esta BD |
 | --- | --- |
 | Panel, recuperación y ping/alertas.php | SELECT, INSERT, UPDATE, DELETE |
-| Durante la instalación autorizada | Añadir temporalmente CREATE para tablas y ALTER si queda 003. Si solo falta 006, añadir CREATE. Revocar al terminar, incluso ante fallo. Los índices se definen al crear las tablas. [Privilegios MariaDB](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant) |
+| Durante la instalación autorizada en modo estricto | Añadir temporalmente CREATE para tablas y ALTER si queda 003. Si solo falta 006, añadir CREATE. Revocar al terminar, incluso ante fallo. Los índices se definen al crear las tablas. [Privilegios MariaDB](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant) |
 | Monitor separado, si se habilita | SELECT e INSERT para Servicios. Añadir UPDATE para estados de hosts. Comprobar por separado sus destinos y correo. |
 
 ## 4. Preparar el archivo privado y consolidar SQL
 
-La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. En WEB01 conservar .env.pending y su TOTP. Si la cuenta de BD indicada es esmultiservicios_root, confirmar primero que es exclusiva de MoniSys y que sus permisos corresponden a la tabla anterior. Si es compartida o tiene concesiones incompatibles, asignar una cuenta exclusiva y actualizar solo los datos de conexión en la copia privada. Archivos de la cuenta 0600. El orden se debe a que plan y migrate pueden leer .env.pending antes de instalar .env, mientras que provision exige un esquema completo y privilegios habituales. [Contrato y transición JSON](CONFIGURACION_Y_ACCESO.md)
+La carpeta ya existe con esmultiservicios:esmultiservicios y 0700. En WEB01 conservar .env.pending y su TOTP. Para WEB01 usar el perfil institucional autorizado del apartado inicial con la cuenta existente. El resto del procedimiento mantiene el perfil estricto por defecto. Archivos de la cuenta 0600. El orden se debe a que plan y migrate pueden leer .env.pending antes de instalar .env, mientras que provision exige un esquema completo y privilegios habituales. [Contrato y transición JSON](CONFIGURACION_Y_ACCESO.md)
 
 **Escritura privada única para el caso confirmado de WEB01**, tras comprobar ausencia de instalación previa y de segundos factores que haya que recuperar. Genera la clave solo dentro de la copia, sin imprimirla. Si hay .env, usarlo y omitir provision. Si existe .env.pending, completar esa copia. Si había otro archivo, respaldarlo y conservar exactamente la clave TOTP y las cuentas en la transición.
 
@@ -229,7 +261,7 @@ El publicador consolida en memoria los seis ficheros numerados de internal/db. C
 **Solo con pendientes, respaldo restaurado en ensayo, ventana, DDL temporal y autorización concreta**. En Bash introducir la huella pública de 64 hexadecimales del plan revisado. El comando revalida el plan bajo bloqueo. El DDL puede confirmar parcialmente. Cualquier fallo exige detenerse y volver a inspeccionar. Si no hay pendientes, saltar este bloque.
 
 
-Retirar de inmediato CREATE y ALTER en Current Databases → Privileged Users → usuario → Make Changes. Confirmar salida 0 y esquema 001–006, FK de alerta_reglas a servicios, FK de incidentes a alerta_reglas, abierto generado e índice único compuesto unico. Las reglas permanecen desactivadas.
+En modo estricto retirar de inmediato CREATE y ALTER temporales en Current Databases → Privileged Users → usuario → Make Changes. El perfil institucional conserva las concesiones originales. Confirmar salida 0 y esquema 001–006, FK de alerta_reglas a servicios, FK de incidentes a alerta_reglas, abierto generado e índice único compuesto unico. Las reglas permanecen desactivadas.
 
 ```sql
 SHOW CREATE TABLE servicio_lecturas;

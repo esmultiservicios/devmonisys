@@ -147,18 +147,21 @@ function validate_database(array $config, bool $planning=false, ?string $approva
         && base64_encode($raw)===$key,'Clave TOTP ausente o inválida');
     $panel = $config['panel']['database'] ?? [];
     $production = $url==='https://monisys.app';
-    ensure(in_array($panel['host'] ?? '',$production ? ['localhost','127.0.0.1'] : ['127.0.0.1'],true)
-        && ($production ? ($panel['name'] ?? '')==='esmultiservicios_monisys'
-            : (preg_match('/^monisys_qa(?:_[a-z0-9]+)?$/D',$panel['name'] ?? '') && ($panel['port'] ?? 3306)!==3306))
-        && strtolower($panel['username'] ?? '')!=='root','Revisar identidad de la base institucional o QA');
+    ensure(is_array($panel) && monisys_panel_database_matches($panel,$production),'Revisar identidad de la base institucional o QA');
+    $mode = monisys_panel_privilege_mode($config);
+    $institutional = $mode === 'institutional_shared';
     $db = monisys_connect($config,'panel');
     $db->set_charset('utf8mb4');
-    $grants = schema_privileges($db);
-    require_privileges($grants,['SELECT','INSERT','UPDATE','DELETE']);
+    ensure($db->query('SELECT DATABASE()')->fetch_row()[0]===$panel['name'],'La conexión seleccionó otro esquema');
+    $maria = str_contains($db->server_info,'MariaDB');
     if ($production) ensure(str_contains($db->server_info,'10.11.') && str_contains($db->server_info,'MariaDB'),'Revisar versión MariaDB de WEB01');
+    if ($institutional) ensure($maria,'El perfil institucional requiere MariaDB');
+    $grants = schema_privileges($db,$institutional);
+    require_privileges($grants,['SELECT','INSERT','UPDATE','DELETE']);
     $allowed = ['SELECT','INSERT','UPDATE','DELETE'];
     if ($planning) array_push($allowed,'CREATE','ALTER','REFERENCES');
-    ensure(!array_diff($grants,$allowed),'Revisar privilegios adicionales o retirar DDL del panel');
+    if ($institutional) echo "Privilegios del panel: perfil institucional compartido autorizado.\n";
+    else ensure(!array_diff($grants,$allowed),'Revisar privilegios adicionales o retirar DDL del panel');
     if ($approval!==null) {
         ensure((int)$db->query("SELECT GET_LOCK('monisys.schema',0)")->fetch_row()[0]===1,'Otra migración en curso');
     }
@@ -189,13 +192,14 @@ function validate_database(array $config, bool $planning=false, ?string $approva
     if ($pending) {
         echo 'Pendientes: '.implode(', ',array_keys($pending)).PHP_EOL;
         ensure($planning,'Esquema incompleto. Revisar plan');
-        $digest = hash('sha256',json_encode([$sha,$panel['host'],$panel['name'],$panel['port'],$pending],JSON_THROW_ON_ERROR));
+        $needed = $maria ? ['CREATE'] : ['CREATE','REFERENCES'];
+        if (isset($pending['003_session_revision.sql'])) $needed[]='ALTER';
+        if ($institutional || $approval!==null) require_privileges($grants,$needed);
+        $account = $db->query('SELECT CURRENT_USER()')->fetch_row()[0];
+        $digest = hash('sha256',json_encode([$sha,$panel['host'],$panel['name'],$panel['port'],$mode,$account,$pending],JSON_THROW_ON_ERROR));
         echo "Plan SHA-256 $digest\n";
         if ($approval!==null) {
             ensure(hash_equals($digest,$approval),'Plan distinto del autorizado');
-            $needed = str_contains($db->server_info,'MariaDB') ? ['CREATE'] : ['CREATE','REFERENCES'];
-            if (isset($pending['003_session_revision.sql'])) $needed[]='ALTER';
-            require_privileges($grants,$needed);
             foreach ($pending as $name=>$statements) {
                 echo "Aplicando $name\n";
                 foreach ($statements as $statement) $db->query($statement);

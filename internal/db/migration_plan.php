@@ -49,12 +49,21 @@ function table_shape(string $ddl): array
     return [$columns,$keys,$body[2] ?? null];
 }
 
-function schema_privileges(mysqli $db): array
+function schema_privileges(mysqli $db, bool $institutional = false): array
 {
     // cPanel grants on a specific database. Do not log SHOW GRANTS (may contain authentication data).
     $account = "GRANTEE=CONCAT(QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',1)), '@', QUOTE(SUBSTRING_INDEX(CURRENT_USER(),'@',-1)))";
     ensure(!$db->query("SELECT 1 FROM information_schema.USER_PRIVILEGES
-        WHERE $account AND PRIVILEGE_TYPE<>'USAGE' LIMIT 1")->num_rows,'Revisar privilegios globales de la cuenta');
+        WHERE $account AND (PRIVILEGE_TYPE<>'USAGE' OR IS_GRANTABLE='YES') LIMIT 1")->num_rows,
+        'Revisar privilegios globales de la cuenta');
+    if ($institutional) {
+        ensure(!$db->query('SELECT 1 FROM information_schema.APPLICABLE_ROLES LIMIT 1')->num_rows,
+            'El perfil institucional requiere permisos directos sin roles');
+        foreach (['SCHEMA_PRIVILEGES','TABLE_PRIVILEGES','COLUMN_PRIVILEGES'] as $scope) {
+            ensure(!$db->query("SELECT 1 FROM information_schema.$scope
+                WHERE $account AND IS_GRANTABLE='YES' LIMIT 1")->num_rows,'GRANT OPTION incompatible con el perfil institucional');
+        }
+    }
     $rows = $db->query("SELECT PRIVILEGE_TYPE,IS_GRANTABLE FROM information_schema.SCHEMA_PRIVILEGES
         WHERE REPLACE(TABLE_SCHEMA,CHAR(92),'')=DATABASE() AND $account")->fetch_all();
     ensure(!in_array('YES',array_column($rows,1),true),'Retirar GRANT OPTION');

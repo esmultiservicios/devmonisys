@@ -18,6 +18,7 @@ UTF-8 sin BOM, una asignación por línea y comentarios con `#` en líneas propi
 | Variables | Uso |
 | --- | --- |
 | `PANEL_DB_HOST`, `PANEL_DB_PORT`, `PANEL_DB_NAME`, `PANEL_DB_USERNAME`, `PANEL_DB_PASSWORD` | Obligatorias para la base del panel. Puerto entero de 1 a 65535. |
+| `PANEL_DB_PRIVILEGE_MODE` | Opcional. `strict` por defecto. `institutional_shared` habilita expresamente la cuenta institucional compartida para el panel en MariaDB. |
 | `PANEL_TOTP_KEY` | Obligatoria en el preflight y para TOTP. Conservar la clave existente de 32 bytes en Base64. |
 | `PANEL_RECOVERY_BASE_URL` | Opcional. Origen HTTPS cuando se habilita el worker de recuperación. |
 | `MONITOR_DB_HOST`, `MONITOR_DB_PORT`, `MONITOR_DB_NAME`, `MONITOR_DB_USERNAME`, `MONITOR_DB_PASSWORD` | Al habilitar monitor, proporcionar la cuenta de sondeo del mismo esquema, host y puerto del panel. |
@@ -25,6 +26,12 @@ UTF-8 sin BOM, una asignación por línea y comentarios con `#` en líneas propi
 | `PANEL_MAIL_METHOD`, `MONITOR_MAIL_METHOD` | Opcionales. Con `microsoft365_smtp` completar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ENCRYPTION`, `SMTP_FROM_ADDRESS` y `SMTP_FROM_NAME` bajo el prefijo `PANEL_` o `MONITOR_`. |
 | `PANEL_MAIL_REGISTRATION_BCC` | Objeto JSON en una línea con direcciones y nombres. Usar `{}` para SMTP del panel cuando no haya copias ocultas. |
 | `PANEL_QA_SMTP_HOST`, `PANEL_QA_SMTP_PORT` | Solo con `PANEL_MAIL_METHOD=qa_smtp`, base ficticia `monisys_qa` en loopback y puerto aislado. |
+
+### Cuenta institucional compartida
+
+En WEB01, el propietario agrega `PANEL_DB_PRIVILEGE_MODE=institutional_shared` en la copia privada que aprovisionará. Cualquier otro valor debe ser `strict`. El perfil institucional exige permisos directos de lectura y escritura en `esmultiservicios_monisys` y, si hay migraciones, los permisos DDL del plan. Acepta permisos de esquema adicionales sin cambiarlos. El preflight rechaza privilegios globales administrativos, roles y GRANT OPTION detectable en metadatos globales, de esquema, tabla y columna. El DBA revisa también delegación de rutinas y proxy sin leer hashes. El monitor conserva su política y su usuario separados.
+
+El resolvedor fija la identidad autorizada de la base para la conexión del panel en este perfil. Las consultas del instalador y de la aplicación usan ese esquema. La cuenta sigue pudiendo operar en otros esquemas según sus concesiones en MariaDB. Ante un fallo que permita ejecutar SQL arbitrario con esa cuenta, los otros sistemas seguirían expuestos. Una cuenta dedicada con permisos mínimos ofrece aislamiento en el servidor. [Procedimiento de WEB01](PUBLICACION_CONTINUIDAD.md#finalizar-web01-desde-el-estado-actual)
 
 ### Alta en WEB01
 

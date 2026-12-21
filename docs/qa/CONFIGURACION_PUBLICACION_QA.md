@@ -1,5 +1,21 @@
 # MoniSys · Configuración privada del publicador
 
+## Cuenta institucional compartida · base 7bdcfd9
+
+El plan informado desde WEB01 rechazó permisos de esquema adicionales después de pasar dominio, hosting e inventario de 185 archivos. Se revisaron el hilo «01 - Infraestructura y Publicaciones WEB01» de ZYNKO, el preflight de seguridad, el instalador y la guía canónica. ZYNKO abre la conexión sobre la BD de su configuración privada y valida el esquema, las dependencias y la autorización de migraciones. MoniSys adopta ese perímetro sin importar el instalador ni los supervisores de ZYNKO. Mantiene además su perfil estricto predeterminado y los controles de delegación.
+
+MariaDB 10.11.14 portátil, Apache 2.4.54 y PHP 8.5.13 de Laragon, con puertos de loopback, clonado desechable y archivos privados ficticios. El publicador corrigió el candidato de trabajo en el clon de ensayo fijando el SHA base en el comprobador temporal, sin preparar un commit. Se usaron el inventario real, DDL versionado, la aplicación y sus comprobaciones HTTP. Dos bases iniciaron con la definición y cuatro filas canónicas de rols. Un tercer esquema tenía un registro centinela y permisos amplios para la cuenta que compartía el esquema MoniSys de su caso y el esquema vecino.
+
+| Control | Resultado |
+| --- | --- |
+| Selección explícita y perfil estricto | El usuario con permisos adicionales recibió código 1 por defecto. El valor de modo inválido se rechazó. Con `institutional_shared` explícito, `plan` devolvió código 0 y huella. En la segunda base estricta el alta exigió retirar DDL temporal antes de completar `provision` y `check`. |
+| Seguridad y autorización | Código 1 por PROCESS global, GRANT OPTION en otro esquema, rol otorgado, falta de DELETE o ALTER y destino ajeno. Ningún plan rechazado emitió una huella autorizable. El instalador rechazó una huella errónea sin modificar rols. La conexión de la aplicación rechazó el esquema vecino aun cuando la cuenta tenía permisos en él. |
+| Instalación y operación | En ambos perfiles, plan, migrate, provision, check y deploy culminaron en 0. Se conservó rols con cuatro filas, llegaron las otras 14 tablas y se verificaron 006 y las reglas desactivadas. Se comparó el centinela del esquema vecino (tablas, DDL y datos) y el inventario de permisos de ambos esquemas antes y después de instalar, con igualdad exacta. |
+| Mantenimiento y reintento | hold llegó a database. La raíz devolvió 503 con Retry-After 10. Un fallo inducido en el JavaScript dejó recovery con el SHA anterior. El reintento publicó con cero cambios y devolvió ready y HTTP 200. |
+| Privacidad | Los logs del publicador y archivos publicados se comprobaron contra la contraseña ficticia. La evidencia conserva estados y códigos de salida sin valores privados. |
+
+También pasaron la sintaxis PHP, la comprobación de 14 bloques de Bash y git diff --check. Una prueba sin conexión comprobó el rechazo del panel y el monitor ante otro esquema y del monitor cuando intenta usar la cuenta del panel. Se retiraron los recursos temporales del ensayo. La restauración productiva sigue pendiente. En este turno se reutiliza la evidencia previa de restauración aislada de un volcado sintético, descrita más abajo. [Procedimiento para WEB01](../operacion/PUBLICACION_CONTINUIDAD.md#finalizar-web01-desde-el-estado-actual)
+
 ## Homologación con el bloque MultiPHP de WEB01 · base d0a3d99
 
 Se volvió a consultar el hilo «01 - Infraestructura y Publicaciones WEB01» de ZYNKO, `bin/cpanel-release.php`, `bin/cpanel-deploy.php` y la guía canónica, en lectura. El hilo registra el SHA 8acdcde y 20 recursos HTTPS cotejados con cPanel, con recibo privado y WSS aún pendientes en ese reporte. ZYNKO conserva los bloques generados al construir el candidato, controla handlers ajenos al bloque, respalda .user.ini e inventaría los bytes finales. MoniSys comparte composición, inventario y respaldo, y conserva su propio flujo autoritativo para instalación parcial, mantenimiento de aplicación y PHP 8.5. El supervisor WSS y el ejecutor de ZYNKO corresponden a sus servicios y no son dependencias de MoniSys.
